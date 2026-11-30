@@ -409,6 +409,7 @@ limites e cacheválido. Falhasparciais não significam que todas fontes falharam
 A linha que contém somente o título auxiliar «Data limite envio CQ SEM» na
 coluna Q fica fora da validação de semanas do Calendário Industrial.
 
-- Prog CQ: disponibilidade de malha é inferida de todos os setores da coluna K.
-  Tecelagem ou tinturaria impede a disponibilidade, com exceção de laboratório
-  ou depósito. Sem setor fica desconhecida. Coluna M preenchida significa sem aviamento.
+- Prog CQ: basta uma parte em setor fora de tecelagem ou tinturaria na coluna K
+  para classificar o produto como Tem malha, mesmo que seja da mesma OF de pedido.
+  A regra respeita as semanas selecionadas. Sem setor conhecido, a situação fica
+  desconhecida. Coluna M preenchida significa sem aviamento.

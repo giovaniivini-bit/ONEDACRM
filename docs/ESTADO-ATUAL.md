@@ -1,5 +1,13 @@
 # Estado atual — Oneda CRM
 
+## Prog CQ — disponibilidade de malha por setor (30/11/2026)
+
+O filtro considera a coluna K nas semanas selecionadas. Basta uma parte fora de
+tecelagem ou tinturaria para classificar o produto como Tem malha, inclusive
+quando as partes são da mesma OF de pedido. Cards, totais e gráfico compartilham
+o filtro. Os quatro exemplos do print foram validados com a fonte atual,
+inclusive a mudança da OF 77826 entre 2704 e 2708. 276 testes passaram.
+
 ## Calendário Industrial — sincronização (27/11/2026)
 
 O CRM usava o cache de 19/11 porque o export novo inclui o título auxiliar

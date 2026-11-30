@@ -85,10 +85,10 @@ test('tela sem fonte sinaliza ausência de dados e conecta seleção e limpeza',
     }
 });
 
-test('malha exige todas as partes fora da tecelagem e tinturaria', () => {
+test('malha combina com aviamento e OC e reconhece setores de estoque', () => {
     const { filterAvailability } = require('../prog-cq');
     const ready = { andamentoPedido: '2704 - 078501 - 126855-LAB-APROVAÇÃO LOTE TINTURARIA\nDEPÓSITO MALHA', aviamentoPendente: false };
-    const missing = { andamentoPedido: 'CORTE\n2708 - 078912 - 126856-PPCP - TECELAGEM ANÁLISE OI', aviamentoPendente: false };
+    const missing = { andamentoPedido: 'TINTURARIA\n2708 - 078912 - 126856-PPCP - TECELAGEM ANÁLISE OI', aviamentoPendente: false };
     const missingTrim = { andamentoPedido: 'CORTE', aviamentoPendente: true };
     const unknown = { andamentoPedido: '', aviamentoPendente: true };
     const rows = [ready, missing, missingTrim, unknown];
@@ -105,6 +105,23 @@ test('malha exige todas as partes fora da tecelagem e tinturaria', () => {
     assert.deepEqual(filterAvailability([{andamentoPedido:'2704 - 078501 - 126855-TINTURARIA'}],{mesh:'missing'}).length,1);
 });
 
+test('qualquer parte em setor disponível conta como tem malha nas semanas selecionadas', () => {
+    const { filterAvailability } = require('../prog-cq');
+    const differentWeeks = { andamentoPedido: '2704 - 078639 - 129385-VALIDACAO MODELAGEM PARA CORTE\n2705 - 078722 - 129389-TINTURARIA' };
+    const sameOrder = { andamentoPedido: '2704 - 078639 - 129385-VALIDACAO MODELAGEM PARA CORTE\n2704 - 078639 - 129385-TINTURARIA' };
+    const differentOrders = { andamentoPedido: '2704 – 078639 – 129385 – LABORATÓRIO\n2704 - 078722 - 129389-PPCP - TECELAGEM' };
+    const encaixe = { andamentoPedido: '2704 - 078639 - 129385-ENCAIXE\n2704 - 078639 - 129385-TINTURARIA' };
+    const onlyBlocked = { andamentoPedido: '2704 - 078639 - 129385-TECELAGEM\n2705 - 078722 - 129389-TINTURARIA' };
+    const noSector = { andamentoPedido: '2704 - 078639 - 129385-' };
+    const rows = [differentWeeks, sameOrder, differentOrders, encaixe, onlyBlocked, noSector];
+
+    assert.deepEqual(filterAvailability(rows, {mesh:'available'}), [differentWeeks, sameOrder, differentOrders, encaixe]);
+    assert.deepEqual(filterAvailability(rows, {mesh:'missing'}), [onlyBlocked]);
+    assert.deepEqual(filterAvailability(rows, {mesh:'available', weeks:['2704']}), [differentWeeks, sameOrder, differentOrders, encaixe]);
+    assert.deepEqual(filterAvailability(rows, {mesh:'missing', weeks:['2705']}), [differentWeeks, onlyBlocked]);
+    assert.deepEqual(filterAvailability(rows, {mesh:'unknown'}), [noSector]);
+});
+
 test('semanas em ordem e seleção múltipla filtram cards e gráfico sem duplicar produtos', () => {
     const fs = require('node:fs');
     const vm = require('node:vm');
@@ -112,6 +129,7 @@ test('semanas em ordem e seleção múltipla filtram cards e gráfico sem duplic
         {part:'F6', sector:'17', codigo:'MULTI', andamentoPedido:'2708 - CORTE\r\n 2704 - TINTURARIA\n2704 - LABORATÓRIO\n2712 - REVISÃO'},
         {part:'F6', sector:'17', codigo:'OUTRA', andamentoPedido:'2708 - TECELAGEM'},
         {part:'F6', sector:'17', codigo:'TEM-MALHA', andamentoPedido:'2704 - DEPÓSITO'},
+        {part:'F6', sector:'17', codigo:'FORA-DA-SEMANA', andamentoPedido:'2708 - TECELAGEM\n2712 - ENCAIXE'},
         {part:'F6', sector:'17', codigo:'SEM', andamentoPedido:'OF 2660 - TINTURARIA'},
         {part:'F7', sector:'D9x', codigo:'F7-ANTIGA', andamentoPedido:'2652 – DEPÓSITO'}
     ];
@@ -132,7 +150,7 @@ test('semanas em ordem e seleção múltipla filtram cards e gráfico sem duplic
     const context = {window:{CRMProgCQ:require('../prog-cq')}};
     vm.runInNewContext(fs.readFileSync(require.resolve('../prog-cq-view'), 'utf8'), context);
     context.window.CRMProgCQView.render(container, {
-        filters:{part:'F6', sectors:['F6:17'], weeks:['2708', '2704'], mesh:'missing'},
+        filters:{part:'F6', sectors:['F6:17'], weeks:['2708', '2704'], mesh:'available'},
         source:{records},
         escape:String, onPart(){}, onFilter:(key, value) => { selection = [key, Array.from(value)]; }, onSector(){}, onClear(){}
     });
@@ -146,8 +164,8 @@ test('semanas em ordem e seleção múltipla filtram cards e gráfico sem duplic
     assert.match(container.innerHTML, /data-cq-sector="F6:17"[^>]+aria-label="Parte F6 setor 17, 2 registros"/);
     assert.equal((container.innerHTML.match(/class="prog-feira-card prog-cq-card"/g) || []).length, 2);
     assert.match(container.innerHTML, /2708 - CORTE\n 2704 - TINTURARIA\n2704 - LABORATÓRIO/);
-    assert.match(container.innerHTML, /2708 - TECELAGEM/);
-    assert.doesNotMatch(container.innerHTML, /2712 - REVISÃO|TEM-MALHA|F7-ANTIGA|OF 2660/);
+    assert.match(container.innerHTML, /TEM-MALHA/);
+    assert.doesNotMatch(container.innerHTML, /2712 - REVISÃO|2708 - TECELAGEM|FORA-DA-SEMANA|F7-ANTIGA|OF 2660/);
     changeWeek({target:{value:'2708'}});
     assert.deepEqual(selection, ['weeks', ['2704', '2708']]);
     clearWeeks();

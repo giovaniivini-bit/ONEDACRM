@@ -96,23 +96,23 @@
         if (!valid) return [...selected];
         return selected.includes(key) ? selected.filter(value => value !== key) : [...selected, key];
     }
-    function meshStatus(andamentoPedido) {
-        const sectors = String(andamentoPedido || '').split(/\r?\n/).map(line =>
-            line.replace(/^\s*\d+\s*-\s*\d+\s*-\s*\d*\s*-\s*/, '')
-                .normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()
-        ).filter(sector => sector && !/^(?:[-—–]+|nao informado|sem informacao)$/.test(sector));
-        if (!sectors.length) return 'unknown';
+    function meshStatus(andamentoPedido, weeks) {
+        let hasBlockedSector = false;
+        for (const { week, sector } of orderLines(andamentoPedido)) {
+            if (weeks.length && !weeks.includes(week)) continue;
+            const status = sector.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+            if (!status || /^(?:[\d\s\-—–]+|nao informado|sem informacao)$/.test(status)) continue;
 
-        const blocked = sectors.some(sector =>
-            /\b(?:tecelagem|tinturaria)\b/.test(sector) &&
-            !/\b(?:lab|laboratorio|deposito)\b/.test(sector)
-        );
-        return blocked ? 'missing' : 'available';
+            const blocked = /\b(?:tecelagem|tinturaria)\b/.test(status) && !/\b(?:lab|laboratorio|deposito)\b/.test(status);
+            if (!blocked) return 'available';
+            hasBlockedSector = true;
+        }
+        return hasBlockedSector ? 'missing' : 'unknown';
     }
 
-    function filterAvailability(items, { mesh = 'all', trims = 'all', purchaseOrder = 'all' } = {}) {
+    function filterAvailability(items, { mesh = 'all', trims = 'all', purchaseOrder = 'all', weeks = [] } = {}) {
         return items.filter(item =>
-            (mesh === 'all' || meshStatus(item.andamentoPedido) === mesh) &&
+            (mesh === 'all' || meshStatus(item.andamentoPedido, weeks) === mesh) &&
             (trims === 'all' || (trims === 'missing' ? item.aviamentoPendente : item.aviamentoPendente === false)) &&
             (purchaseOrder === 'all' || (typeof item.purchaseOrder === 'string' &&
                 (purchaseOrder === 'with' ? Boolean(item.purchaseOrder) : item.purchaseOrder === '')))
@@ -120,9 +120,10 @@
     }
 
     function orderLines(andamentoPedido) {
-        return String(andamentoPedido || '').split(/\r?\n/).map(line => ({
-            line, week: line.match(/^\s*(\d{4})\s*(?:[-–—]|$)/)?.[1]
-        }));
+        return String(andamentoPedido || '').split(/\r?\n/).map(line => {
+            const prefix = line.match(/^\s*(\d{4})(?:\s*[-–—]\s*(?:\d+\s*[-–—]\s*(?:\d*\s*[-–—]\s*)?)?|\s*$)/);
+            return { line, week: prefix?.[1], sector: prefix ? line.slice(prefix[0].length) : line };
+        });
     }
 
     function firstOrderWeek(andamentoPedido) {

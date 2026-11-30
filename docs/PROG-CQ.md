@@ -63,10 +63,13 @@ da coluna K no centro e a OF em destaque à direita. A semana do cabeçalho
 segue a ordem original do andamento do pedido, inclusive com filtros ativos.
 
 
-Os filtros de malha e aviamento podem ser combinados com parte e setor. Qualquer
-linha de andamento em tecelagem ou tinturaria indica falta de malha. Laboratório
-e depósito são considerados outros setores, ainda que o nome cite tinturaria.
-Andamento sem setor informado fica separado como situação desconhecida. A coluna
+Os filtros de malha e aviamento podem ser combinados com parte e setor. O filtro
+de malha considera os setores das partes da coluna K nas semanas selecionadas.
+Basta uma parte em setor fora de tecelagem ou tinturaria para o produto entrar
+em Tem malha, inclusive quando as partes são da mesma OF de pedido. Exemplos
+incluem validação de modelagem para corte, laboratório, encaixe e depósito.
+Se todos os setores informados forem de tecelagem ou tinturaria, fica Sem malha.
+Sem setor informado, a situação fica desconhecida. A coluna
 M preenchida indica falta de aviamento. As barras contam registros após o filtro
 de materiais, por parte, e continuam servindo para selecionar setores.
 

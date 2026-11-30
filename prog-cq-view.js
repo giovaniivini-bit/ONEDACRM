@@ -95,7 +95,8 @@
             const weeks = weekOptions.filter(week => filters.weeks?.includes(week));
             const weekSummary = weeks.length > 2 ? `${weeks.length} semanas` : weeks.join(', ') || 'Todas';
             const purchaseOrderUnavailable = source?.sourceSchemaVersion === 1;
-            const recordFilters = purchaseOrderUnavailable ? { ...filters, purchaseOrder: 'all' } : filters;
+            const recordFilters = { ...filters, weeks };
+            if (purchaseOrderUnavailable) recordFilters.purchaseOrder = 'all';
             const filtered = api.filterAvailability(items, recordFilters);
             const visible = api.groups(items, { ...filters, search, weeks }).map(group => ({
                 ...group, items: api.filterAvailability(group.items, recordFilters)
