@@ -123,13 +123,15 @@
 
     function filter(products, filters, helpers) {
         const q = norm(filters.search);
+        const models = Array.isArray(filters.model) ? filters.model :
+            filters.model && filters.model !== 'all' ? [filters.model] : [];
         return products.filter(p => {
             if (filters.stylist && filters.stylist !== 'all' && stylists.classify(p.codigo) !== filters.stylist) return false;
             if (filters.sectors?.length && !p.sectors.some(s => filters.sectors.includes(s))) return false;
             if (filters.client !== 'all' && p.cliente !== filters.client) return false;
             if (!helpers.matchesPending(p, filters.pending, true)) return false;
             if (filters.style !== 'all' && !p.estilo.some(s => helpers.styleStatusGroup(s) === filters.style)) return false;
-            if (filters.model !== 'all' && !p.modelagem.includes(filters.model)) return false;
+            if (models.length && !p.modelagem.some(status => models.includes(status))) return false;
             if (filters.malote === 'pending' && !p.malotes.length) return false;
             if (filters.malote === 'none' && p.malotes.length) return false;
             if (['83', '88'].includes(filters.malote) && !p.malotes.includes(filters.malote)) return false;

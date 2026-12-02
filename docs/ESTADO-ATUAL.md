@@ -1,5 +1,13 @@
 # Estado atual — Oneda CRM
 
+## Raio X — seleção múltipla de status de modelagem (02/12/2026)
+
+O filtro Status de modelagem usa caixas de seleção. Um card aparece quando tem
+qualquer um dos status marcados e atende aos demais filtros. Sem marcação,
+todos os status entram. Os totais e a impressão acompanham os cards filtrados.
+
+Validação com 282 testes e conferência no Edge da seleção, união e limpeza.
+
 ## Raio X — observações do produto (02/12/2026)
 
 Os cards mostram Observação 1 (Comp1) e Observação 2 (Comp2) abaixo dos dados de

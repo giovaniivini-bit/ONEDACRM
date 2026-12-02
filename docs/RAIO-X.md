@@ -1,5 +1,11 @@
 # Raio X
 
+## Raio X — seleção múltipla de status de modelagem (02/12/2026)
+
+O filtro Status de modelagem usa caixas de seleção. Um card aparece quando tem
+qualquer um dos status marcados e atende aos demais filtros. Sem marcação,
+todos os status entram. Os totais e a impressão acompanham os cards filtrados.
+
 ## Estilista responsável
 
 Seletor Todos, Camila, Ketlyn, Joyce, Thamires e Sem estilista. Regras compartilhadas

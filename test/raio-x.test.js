@@ -57,6 +57,21 @@ test('filtros de cor, estilo, modelagem, setor, cliente, busca e malote se combi
     assert.equal(rx.build([]).length, 0);
 });
 
+test('seleção de modelagem inclui qualquer status marcado e combina com os demais filtros', () => {
+    const products = rx.build([
+        row('01'),
+        row('13', { statusModelagem: 'Ag feira' }),
+        row('05', { op: '456', statusModelagem: 'Ag feira' }),
+        row('20', { op: '789', statusModelagem: 'Em análise' }),
+        row('20', { op: '987', statusModelagem: '' })
+    ]);
+    const orders = filters => rx.filter(products, { ...defaults, ...filters }, helpers).map(p => p.op);
+    assert.deepEqual(orders({ model: [] }), ['123', '456', '789', '987']);
+    assert.deepEqual(orders({ model: ['Lib corte'] }), ['123']);
+    assert.deepEqual(orders({ model: ['Lib corte', 'Ag feira'] }), ['123', '456']);
+    assert.deepEqual(orders({ model: ['Lib corte', 'Ag feira'], sectors: ['05'] }), ['456']);
+});
+
 test('seleção de setores aceita um ou vários por união, sem duplicar cards', () => {
     const products = rx.build([row('01'), row('13'), row('05', { op: '456' }), row('20', { op: '789' })]);
     const filter = sectors => rx.filter(products, { ...defaults, sectors }, helpers);

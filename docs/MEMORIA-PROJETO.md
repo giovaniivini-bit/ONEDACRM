@@ -4,6 +4,12 @@ Registro consolidado em 12/10/2026 a partir desta conversa e dos documentos do c
 Não é transcrição integral. O código e a VPS devem ser verificados para confirmar o
 estado presente, especialmente após alterações realizadas por outros agentes.
 
+## Raio X — seleção múltipla de status de modelagem (02/12/2026)
+
+O filtro Status de modelagem usa caixas de seleção. Um card aparece quando tem
+qualquer um dos status marcados e atende aos demais filtros. Sem marcação,
+todos os status entram. Os totais e a impressão acompanham os cards filtrados.
+
 ## Raio X — observações do produto (02/12/2026)
 
 Os cards mostram Observação 1 (Comp1) e Observação 2 (Comp2) abaixo dos dados de

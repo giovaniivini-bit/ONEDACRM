@@ -34,7 +34,7 @@
         setor01Filter: null,
         setor01PendingFilter: 'all',
         setor01StyleFilter: 'all',
-        raioXFilters: { search: '', sectors: [], client: 'all', pending: 'all', style: 'all', model: 'all', malote: 'all', stylist: 'all' },
+        raioXFilters: { search: '', sectors: [], client: 'all', pending: 'all', style: 'all', model: [], malote: 'all', stylist: 'all' },
         setor01Search: '',
         setor01ViewMode: 'grid', // 'grid' (4 fotos por linha) ou 'table'
         coresFilter: null,
@@ -4149,6 +4149,10 @@
         const allowedKeys = new Set(state.filteredData.filter(p => api.SECTORS.includes(p.setor)).map(p => JSON.stringify([String(p.op || '').trim().toUpperCase(), String(p.codigo || '').trim().toUpperCase()])));
         const products = api.enrichWithSheets(api.build(state.allData).filter(p => allowedKeys.has(p.key)), state.coresExternalData?.records, state.aviamentosExternalData?.records);
         const f = state.raioXFilters;
+        const previousModelMenu = container.querySelector('[data-rx-model-menu]');
+        const modelMenuOpen = previousModelMenu?.open;
+        const modelMenuScroll = previousModelMenu?.querySelector('.follow-multi-options').scrollTop;
+        const focusedModelControl = previousModelMenu?.contains(document.activeElement) ? document.activeElement : null;
         const visible = api.filter(products, f, helpers);
         const observations = window.CRMFollowProduct.buildObservationIndex(state.allData, state.progFeiraExternalData);
         const renderObservations = key => {
@@ -4177,10 +4181,10 @@
         const toolbarCount = document.getElementById('toolbarActiveCount');
         if (toolbarCount) toolbarCount.textContent = visible.length;
         const clients = [...new Set(products.map(p => p.cliente).filter(Boolean))].sort();
-        const models = [...new Set(products.flatMap(p => p.modelagem))].sort();
+        const models = [...new Set([...products.flatMap(p => p.modelagem), ...f.model])].sort();
         const select = (field, title, options) => `<label class="rx-filter"><span>${title}</span><select class="crm-input" data-rx-filter="${field}">${[['all', 'Todos'], ...options].map(([value, label]) => `<option value="${escapeHtml(value)}" ${f[field] === value ? 'selected' : ''}>${escapeHtml(label)}</option>`).join('')}</select></label>`;
         const filterLabels = {
-            client: 'Cliente', pending: 'Cor / aviamento', style: 'Status de estilo', model: 'Status de modelagem', malote: 'Malotes D7', stylist: 'Estilista responsável'
+            client: 'Cliente', pending: 'Cor / aviamento', style: 'Status de estilo', malote: 'Malotes D7', stylist: 'Estilista responsável'
         };
         const labels = {
             stylist: Object.fromEntries(window.CRMProductStylist.OPTIONS),
@@ -4189,6 +4193,7 @@
             malote: { pending: 'Com pendência (83/88)', none: 'Sem pendência', '83': 'Pendente no 83', '88': 'Pendente no 88' }
         };
         const activeLabels = Object.entries(filterLabels).filter(([key]) => f[key] !== 'all').map(([key, title]) => `${title}: ${labels[key]?.[f[key]] || f[key]}`);
+        if (f.model.length) activeLabels.push(`Status de modelagem: ${f.model.join(', ')}`);
         if (f.sectors.length) activeLabels.unshift(`Setores: ${f.sectors.join(', ')}`);
         if (f.search) activeLabels.push(`Busca: ${f.search}`);
         const metric = (label, value) => `<article class="kpi-card"><span class="kpi-label">${label}</span><strong class="kpi-value">${formatNumber(value)}</strong></article>`;
@@ -4213,7 +4218,18 @@
                 ${select('stylist', 'Estilista responsável', window.CRMProductStylist.OPTIONS)}
                 ${select('pending', 'Cor / aviamento', Object.entries(labels.pending))}
                 ${select('style', 'Status de estilo', Object.entries(labels.style))}
-                ${select('model', 'Status de modelagem', models.map(s => [s, s]))}
+                <div class="rx-filter">
+                    <span id="rx-model-label">Status de modelagem</span>
+                    <details class="follow-multi rx-model-menu" data-rx-model-menu ${modelMenuOpen ? 'open' : ''}>
+                        <summary class="crm-input" aria-labelledby="rx-model-label rx-model-selection">
+                            <span id="rx-model-selection">${escapeHtml(f.model.length === 1 ? f.model[0] : f.model.length ? `${f.model.length} selecionados` : 'Todos')}</span>
+                        </summary>
+                        <div class="follow-multi-options">
+                            <button type="button" data-rx-model-clear>Todos / limpar seleção</button>
+                            ${models.map(status => `<label><input type="checkbox" data-rx-model value="${escapeHtml(status)}" ${f.model.includes(status) ? 'checked' : ''}><span>${escapeHtml(status)}</span></label>`).join('')}
+                        </div>
+                    </details>
+                </div>
                 ${select('malote', 'Malotes D7', Object.entries(labels.malote))}
                 <button class="exec-action-btn" data-rx-clear>Limpar filtros</button>
             </div>
@@ -4257,6 +4273,29 @@
             f[el.dataset.rxFilter] = el.value;
             renderActiveView();
         }));
+        const modelMenu = container.querySelector('[data-rx-model-menu]');
+        const modelOptions = modelMenu.querySelector('.follow-multi-options');
+        const clearModel = modelMenu.querySelector('[data-rx-model-clear]');
+        if (modelMenuOpen) modelOptions.scrollTop = modelMenuScroll;
+        if (focusedModelControl) {
+            const focusTarget = focusedModelControl.matches('[data-rx-model]')
+                ? [...modelMenu.querySelectorAll('[data-rx-model]')].find(checkbox => checkbox.value === focusedModelControl.value)
+                : focusedModelControl.matches('[data-rx-model-clear]') ? clearModel : null;
+            (focusTarget || modelMenu.querySelector('summary')).focus({ preventScroll: true });
+        }
+        modelMenu.addEventListener('change', () => {
+            f.model = [...modelMenu.querySelectorAll('[data-rx-model]:checked')].map(checkbox => checkbox.value);
+            renderActiveView();
+        });
+        clearModel.addEventListener('click', () => {
+            f.model = [];
+            renderActiveView();
+        });
+        modelMenu.addEventListener('keydown', event => {
+            if (event.key !== 'Escape' || !modelMenu.open) return;
+            modelMenu.open = false;
+            modelMenu.querySelector('summary').focus();
+        });
         const search = container.querySelector('[data-rx-search]');
         search.addEventListener('input', () => {
             const position = search.selectionStart;
@@ -4266,7 +4305,8 @@
             next.focus(); next.setSelectionRange(position, position);
         });
         container.querySelector('[data-rx-clear]').addEventListener('click', () => {
-            Object.assign(f, { search: '', sectors: [], client: 'all', pending: 'all', style: 'all', model: 'all', malote: 'all', stylist: 'all' });
+            modelMenu.open = false;
+            Object.assign(f, { search: '', sectors: [], client: 'all', pending: 'all', style: 'all', model: [], malote: 'all', stylist: 'all' });
             renderActiveView();
         });
         container.querySelectorAll('[data-rx-sector]').forEach(el => el.addEventListener('click', () => {
