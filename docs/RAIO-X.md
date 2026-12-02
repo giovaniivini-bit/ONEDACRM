@@ -99,3 +99,9 @@ Manter todas as informações dos cards junto à foto. Ocultar somente painel de
 filtros/setores/KPIs e botões interativos. Até8cards porgrupo,quatrocolunas,
 altura automática; conteúdo denso pode usar folhas adicionais para não cortar
 texto. Margem12mm,A4paisagem,foto contida. Preserva tela e todos os cards filtrados.
+
+## Raio X — observações do produto (02/12/2026)
+
+Os cards mostram Observação 1 (Comp1) e Observação 2 (Comp2) abaixo dos dados de
+cor e aviamento. O Raio X reutiliza a extração do Follow de produto por código
+completo e OF. Campos vazios são omitidos. A impressão inclui as observações do card.

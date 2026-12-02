@@ -1,5 +1,13 @@
 # Estado atual — Oneda CRM
 
+## Raio X — observações do produto (02/12/2026)
+
+Os cards mostram Observação 1 (Comp1) e Observação 2 (Comp2) abaixo dos dados de
+cor e aviamento. O Raio X reutiliza a extração do Follow de produto por código
+completo e OF. Campos vazios são omitidos. A impressão inclui as observações do card.
+
+Validação local com a suíte do CRM e teste de vínculo entre as duas telas.
+
 ## Relatórios — geração sob demanda e ampliação de fotos (02/12/2026)
 
 A geração agendada foi desativada. O timer da VPS está inativo e desabilitado,

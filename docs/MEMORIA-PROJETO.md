@@ -4,6 +4,12 @@ Registro consolidado em 12/10/2026 a partir desta conversa e dos documentos do c
 Não é transcrição integral. O código e a VPS devem ser verificados para confirmar o
 estado presente, especialmente após alterações realizadas por outros agentes.
 
+## Raio X — observações do produto (02/12/2026)
+
+Os cards mostram Observação 1 (Comp1) e Observação 2 (Comp2) abaixo dos dados de
+cor e aviamento. O Raio X reutiliza a extração do Follow de produto por código
+completo e OF. Campos vazios são omitidos. A impressão inclui as observações do card.
+
 ## Objetivo e localização
 
 CRM operacional da Oneda: modelagem, estilo, produção, amostras, qualidade e alertas.

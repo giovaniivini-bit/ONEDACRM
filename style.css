@@ -6133,6 +6133,14 @@ body.light-mode .prog-feira-flow-step.active .prog-feira-sector-flag { backgroun
 .rx-status { display:flex; flex-direction:column; gap:4px; }
 .rx-status small { color:var(--text-muted); font-size:10px; }
 .rx-status > span { white-space:normal; }
+.rx-product-observations { display:grid; gap:7px; margin:0; padding:8px; min-width:0; border:1px solid var(--border-base); border-radius:6px; }
+.rx-product-observations dt { color:var(--text-secondary); font-size:10px; }
+.rx-product-observations dd { margin:2px 0 0; color:var(--text-primary); font-size:11px; line-height:1.35; white-space:pre-wrap; overflow-wrap:anywhere; }
+@media print {
+    #raioXPrintReport .rx-product-observations { border-color:#cbd5e1; padding:1mm; gap:.7mm; }
+    #raioXPrintReport .rx-product-observations dt { color:#475569 !important; font-size:8px; }
+    #raioXPrintReport .rx-product-observations dd { color:#0f172a !important; font-size:9px; }
+}
 .rx-empty { grid-column:1/-1; padding:36px; text-align:center; }
 #raioXPrintReport { display:none; }
 @media print {

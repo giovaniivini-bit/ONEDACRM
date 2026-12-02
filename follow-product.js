@@ -45,7 +45,7 @@
         }
         return { available: records !== null, index };
     }
-    function build({ main = [], progFeira, colors, trims, rotativos } = {}) {
+    function groupSourceRows(main, progFeira) {
         const groups = new Map();
         const mainAliases = new Map();
         for (const row of sourceRows(main) || []) {
@@ -75,6 +75,26 @@
         }
         for (const row of sourceRows(main) || []) add(row, 'ERP principal', true);
         for (const row of sourceRows(progFeira) || []) add(row, 'Prog Feira', false);
+        return groups;
+    }
+
+    function observationsFromRows(rows) {
+        return {
+            observation1: unique(rows.map(row => field(row.raw, ['Comp1']))),
+            observation2: unique(rows.map(row => field(row.raw, ['Comp2'])))
+        };
+    }
+
+    function buildObservationIndex(main, progFeira) {
+        const index = new Map();
+        for (const [key, group] of groupSourceRows(main, progFeira)) {
+            index.set(key, observationsFromRows(group.rows));
+        }
+        return index;
+    }
+
+    function build({ main = [], progFeira, colors, trims, rotativos } = {}) {
+        const groups = groupSourceRows(main, progFeira);
         const sheets = { colorSheet: sheetIndex(colors), trimSheet: sheetIndex(trims), rotativosSheet: sheetIndex(rotativos) };
         return [...groups.values()].map(group => {
             const values = (props, rawNames) => unique(group.rows.flatMap(row => [
@@ -96,7 +116,7 @@
                 weeks: values(['semanaPedido', 'pedDescPeriodo'], ['Ped Desc Período', 'SEMANA PEDIDO']),
                 labels: values(['etiqueta'], ['ETIQUETA']),
                 programs: values(['progAmostras'], ['Descrição2', 'COD_CLIENTE', 'COD CLIENTE']),
-                observation1: values([], ['Comp1']), observation2: values([], ['Comp2']),
+                ...observationsFromRows(group.rows),
                 productStatuses: values(['statusProd', 'statusEstilo'], ['Produto Status', 'Status Estilo', 'Status Prod']),
                 modelingStatuses: values(['statusModelagem'], ['Descrição do Local', 'Desc Local', 'Status Modelagem', 'Local Produto']),
                 sectors, mainSectors: sectors.filter(item => !FLOW.some(flow => norm(item.fluxo) === flow.code)),
@@ -159,5 +179,5 @@
             return `<article class="follow-product-card" data-follow-key="${e(product.key)}">${cell('Semana', 'follow-week', `<strong>${show(product.weeks)}</strong>`)}${cell('Imagem', 'follow-product-photo', `<div class="follow-product-media">${photo}</div>`)}${cell('Produto / OF', 'follow-product-identity', identity)}${cell('Observações', 'follow-product-details', observations)}${cell('Cor / Aviamentos', 'follow-product-sheets', `${sheet('Cor', product.colorSheet)}${sheet('Aviamentos', product.trimSheet)}`)}${cell('Setores / Fluxos', 'follow-product-sectors', sectors)}${cell('Status', 'follow-product-status', status)}</article>`;
         }).join('')}</div>`;
     }
-    return { build, filter, render, filterFixed, filterOptions, FILTER_FIELDS, filterProductCode };
+    return { build, buildObservationIndex, filter, render, filterFixed, filterOptions, FILTER_FIELDS, filterProductCode };
 }));

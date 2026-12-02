@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const follow = require('../follow-product');
+const raioX = require('../raio-x');
 const row = (extra = {}) => ({ op:'00123', codigo:'21.19.00.0007A', setor:'99', semanaPedido:'SEMANA 46', etiqueta:'Café', progAmostras:'B46', statusModelagem:'Liberado', raw:{ Comp1:'Bordado',Comp2:'Preço a confirmar' }, ...extra });
 
 test('inclui todos os setores, preserva sufixos e OFs distintas', () => {
@@ -15,6 +16,25 @@ test('conserva observações de todas as linhas da OF/código sem misturar e ded
     assert.deepEqual(result[0].observation2,['Um','Dois']);
     assert.deepEqual(result[1].observation1,['Outra OF']);
 });
+test('índice usado no Raio X mantém as observações do Follow, com o mesmo vínculo e as linhas completas', () => {
+    const main = [
+        row({setor:'05G',rawRows:[{Comp1:'PP SAMPLE REENVIADA 30/11', Comp2:'Primeira linha\nSegunda linha'}, {Comp1:'PP SAMPLE REENVIADA 30/11'}]}),
+        row({setor:'05G', op:'999', raw:{Comp1:'Outra OF'}}),
+        row({setor:'05G', codigo:'21.19.00.0007', raw:{Comp1:'Outra variante'}})
+    ];
+    const progFeira = [{ NUMERO:'123', CODIGO:'21.19.00.0007A', Comp2:'Complemento da Feira' }];
+    const products = follow.build({ main, progFeira });
+    const index = follow.buildObservationIndex(main, progFeira);
+    const cards = raioX.build(main);
+    assert.equal(cards.length, 3);
+    assert.deepEqual(index.get(cards[0].key), {
+        observation1:['PP SAMPLE REENVIADA 30/11'], observation2:['Primeira linha\nSegunda linha','Complemento da Feira']
+    });
+    assert.deepEqual(cards.map(({ key }) => index.get(key)), products.map(
+        ({ observation1, observation2 }) => ({ observation1, observation2 })
+    ));
+});
+
 test('inclui prog-only mesmo fora FE/D36 e mostra fluxos sem inventar estados ausentes', () => {
     const result = follow.build({progFeira:[{Número:'007',Código:'AA',Parte:'D6',Fluxo:'D35',Setor:'CTO',Comp1:'Custo',Descrição2:'B47'},{NUMERO:'007',CODIGO:'AA',PARTE:'CO',FLUXO:'D41',OP:'D02'},{NUMERO:'',CODIGO:'ZZ'}]});
     assert.equal(result.length,1);

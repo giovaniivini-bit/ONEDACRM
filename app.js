@@ -4150,6 +4150,15 @@
         const products = api.enrichWithSheets(api.build(state.allData).filter(p => allowedKeys.has(p.key)), state.coresExternalData?.records, state.aviamentosExternalData?.records);
         const f = state.raioXFilters;
         const visible = api.filter(products, f, helpers);
+        const observations = window.CRMFollowProduct.buildObservationIndex(state.allData, state.progFeiraExternalData);
+        const renderObservations = key => {
+            const { observation1 = [], observation2 = [] } = observations.get(key) || {};
+            const entries = [['Observação 1 · Comp1', observation1], ['Observação 2 · Comp2', observation2]];
+            const content = entries.filter(([, values]) => values.length).map(([label, values]) =>
+                `<div><dt>${label}</dt>${values.map(value => `<dd>${escapeHtml(value)}</dd>`).join('')}</div>`
+            ).join('');
+            return content ? `<dl class="rx-product-observations">${content}</dl>` : '';
+        };
         const sectorCandidates = api.filter(products, { ...f, sectors: [] }, helpers);
         const sectorNames = api.sectorNames(state.allData);
         const sectorLabel = code => sectorNames[code] ? `${code} — ${sectorNames[code]}` : code;
@@ -4236,6 +4245,7 @@
                             </div>
                             ${renderSheetDetails(p.colorSheet, 'color')}
                             ${renderSheetDetails(p.trimSheet, 'trim')}
+                            ${renderObservations(p.key)}
                             <div class="rx-secondary"><span class="s01-sector-chip ${p.malotes.length ? 'danger' : 'success'}">Malote D7: ${p.malotes.length ? p.malotes.join(' / ') : 'Sem pendência'}</span></div>
                             <button class="s13-btn-action primary" data-rx-op="${index}">Detalhes da OP</button>
                         </div>
