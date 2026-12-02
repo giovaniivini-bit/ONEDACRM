@@ -5,6 +5,7 @@
 O filtro Status de modelagem usa caixas de seleção. Um card aparece quando tem
 qualquer um dos status marcados e atende aos demais filtros. Sem marcação,
 todos os status entram. Os totais e a impressão acompanham os cards filtrados.
+O menu mostra cada opção em uma linha, com fonte de 11 px.
 
 Validação com 282 testes e conferência no Edge da seleção, união e limpeza.
 
