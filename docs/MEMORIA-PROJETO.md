@@ -15,6 +15,11 @@ sem Express/React. Planilhas Google Sheets alimentam APIs e snapshots em `data/`
 
 ## Decisões que devem permanecer
 
+- Relatórios (02/12/2026): novas versões são geradas pelo botão Gerar relatórios.
+  O timer da VPS está desabilitado e a rota agendada responde HTTP 410.
+  Fotos dos cards usam o visualizador padrão do CRM. Raio X e relatórios omitem
+  OFs com status de estilo Pedido cancelado. PDFs anteriores são históricos.
+
 - Prog CQ (22/11/2026): módulo distinto da Prog Feira, com partes F6 e F7,
   ordenação própria por parte em docs/PROG-CQ.md. F6 começa em EN, IS, 17 e F7
   começa em 17x, D9x, B8x. Página1 sincronizada por CSV. C e G
@@ -84,7 +89,8 @@ válida não contam como liberados e ficam identificados no resumo geral.
 
 ## Relatórios automáticos (05/11/2026)
 
-Geração automática às 07:00 e 13:30 de São Paulo, nunca ao sincronizar planilhas.
+O agendamento anterior rodava às 07:00 e 13:30 de São Paulo. Foi desativado
+em 02/12/2026. A sincronização de planilhas continua sem gerar relatórios.
 Desde 07/11/2026, botão Gerar relatórios permite gerar os oito PDFs sob demanda,
 com login administrativo e fontes ao vivo. Acrescenta versões ao histórico;
 pedidos manuais simultâneos compartilham o lote, sem consumir o ledger agendado.

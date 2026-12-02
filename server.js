@@ -21,7 +21,6 @@ const aproveitamentoFinalizacao = require('./aproveitamento-finalizacao');
 const { createAdminAuth } = require('./admin-auth');
 const {
     readRequestBody,
-    safeTokenEquals,
     requestIsSameOrigin,
     applySecurityHeaders
 } = require('./server-security');
@@ -1355,21 +1354,8 @@ async function requestHandler(req, res) {
         }
         return;
     }
-    if(pathname==='/api/automatic-reports/scheduled') {
-        if(req.method!=='POST'){res.writeHead(405,{Allow:'POST'});res.end();return;}
-        if(!requireAdmin(req,res))return;
-        const localHost=/^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i.test(req.headers.host||'');
-        const forwarded=['forwarded','x-forwarded-for','x-forwarded-host','x-real-ip'].some(header=>Boolean(req.headers[header]));
-        if(!localHost||forwarded||!['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)||!safeTokenEquals(req.headers['x-crm-admin-token'],ADMIN_TOKEN)) {
-            sendJson(res,403,{success:false,error:'Geração disponível somente para o agendamento local.'});return;
-        }
-        try {
-            const result=await automaticReports.generateScheduled(loadReportSources);
-            sendJson(res,200,{success:true,isLive:true,...result});
-        } catch(error) {
-            console.error('[RELATÓRIOS] Agendamento:',error.message);
-            sendJson(res,error.status||500,{success:false,error:error.status?error.message:'Falha na geração agendada. O histórico anterior foi preservado.'});
-        }
+    if (pathname === '/api/automatic-reports/scheduled') {
+        sendJson(res, 410, { success: false, error: 'A geração agendada está desativada. Use Gerar relatórios no CRM.' });
         return;
     }
     if (pathname === '/api/automatic-reports') {

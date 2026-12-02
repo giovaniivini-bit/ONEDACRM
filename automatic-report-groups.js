@@ -1,8 +1,8 @@
 (function(root, factory) {
-    const api = factory();
+    const api = factory(typeof module === 'object' && module.exports ? require('./raio-x') : root.CRMRaioX);
     if (typeof module === 'object' && module.exports) module.exports = api;
     if (root) root.CRMAutomaticReportGroups = api;
-})(typeof window !== 'undefined' ? window : globalThis, function() {
+})(typeof window !== 'undefined' ? window : globalThis, function(raioX) {
     // Highlight only PP SAMPLE and the nearest date in its sentence, never unrelated dates.
     function getHighlightSegments(value) {
         const text=String(value || ''), ranges=[];
@@ -73,5 +73,40 @@
         return `${item.orderCount} OF(s) • ${item.partsKnown?item.partCount+' parte(s)':item.partCount?item.partCount+' parte(s) identificada(s)':'Partes não informadas'}`;
     }
     function getReportCardHeight(item) { return item.consolidated?248+Math.max(0,(item.forecasts?.length || 0)-4)*9:248; }
-    return { getHighlightSegments,getComplementLines,groupReportItems, formatForecastLine, getReportCardItems,formatProductSummary,getReportCardHeight };
+    function consolidateStylistItems(items) {
+        const groups=new Map();
+        for(const item of items) {
+            const key=JSON.stringify([item.groupKey,String(item.codigo).trim().toUpperCase()]);
+            if(!groups.has(key))groups.set(key,[]);
+            groups.get(key).push(item);
+        }
+        return [...groups.values()].map(rows=>{
+            const first=rows[0];
+            const orders=[...new Set(rows.map(row=>String(row.numero || '').trim()).filter(Boolean))];
+            const partRefs=[...new Set(rows.flatMap(row=>(row.parts || []).map(part=>JSON.stringify([String(row.numero || '').trim(),String(part).trim().toUpperCase()]))))];
+            const join=field=>[...new Set(rows.map(row=>row[field]).filter(value=>value!==undefined&&value!==null&&value!==''))].join(' | ');
+            const forecasts=[...new Map(rows.flatMap(row=>row.forecasts || []).map(entry=>[JSON.stringify(entry),entry])).values()];
+            return {...first,consolidated:true,orders,orderCount:orders.length,partCount:partRefs.length,partsKnown:rows.every(row=>row.parts?.length),
+                occurrences:rows,d36:[...new Map(rows.flatMap(row=>row.d36 || []).map(entry=>[JSON.stringify(entry),entry])).values()],complements:[...new Map(rows.flatMap(row=>row.complements || []).map(entry=>[JSON.stringify(entry),entry])).values()],forecasts,reason:join('reason'),sector:join('sector'),sectorLabel:join('sectorLabel'),delivery:join('delivery'),
+                movementDate:join('movementDate'),daysInSector:rows.some(row=>row.daysInSector!=null)?Math.max(...rows.filter(row=>row.daysInSector!=null).map(row=>row.daysInSector)):null,
+                etiqueta:join('etiqueta'),description:join('description'),styleStatus:join('styleStatus'),customerProgram:join('customerProgram'),
+                quantity:rows.reduce((total,row)=>total+(Number(row.quantity)||0),0)};
+        });
+    }
+
+    function visibleReportItems(items, isCanceledOrder = () => false) {
+        const isCanceled = item => raioX.isCanceledStyle(item.styleStatus) || isCanceledOrder(item.numero, item.codigo);
+        return items.flatMap(item => {
+            if (!item.occurrences?.length) {
+                if (isCanceled(item)) return [];
+                if (item.numero) return [item];
+                const active = entry => !entry.numero || !isCanceledOrder(entry.numero, item.codigo);
+                return [{ ...item, complements: item.complements?.filter(active), d36: item.d36?.filter(active) }];
+            }
+            const active = item.occurrences.filter(row => !isCanceled(row));
+            return active.length === item.occurrences.length ? [item] : consolidateStylistItems(active);
+        });
+    }
+
+    return { consolidateStylistItems,visibleReportItems,getHighlightSegments,getComplementLines,groupReportItems, formatForecastLine, getReportCardItems,formatProductSummary,getReportCardHeight };
 });

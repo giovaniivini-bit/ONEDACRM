@@ -3,6 +3,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const prog = require('./prog-feira');
 const alerts = require('./alerts-engine');
+const {buildCanceledOrderIndex} = require('./raio-x');
 const {buildD36Index,buildComplementIndex,STYLIST_IDS,normalizeOrderReportRecords,buildStylistReports} = require('./stylist-reports');
 const {requireReportSlot}=require('./report-schedule');
 const REPORT_TYPES=new Set(['tingimento','entregas','malotes','cores',...STYLIST_IDS.map(id=>`estilista-${id}`)]);
@@ -13,10 +14,13 @@ function referenceDay(now) {
 function buildReports(records, now = new Date(), sources = {}) {
     const day = referenceDay(now);
     const reference = new Date(`${day}T12:00:00`);
-    const mainRecords = normalizeOrderReportRecords(sources.mainRecords);
-    const complements=buildComplementIndex(mainRecords);
-    const rows = prog.normalizeSourceRecords(records);
-    const d36=buildD36Index(rows,reference);
+    const orderRecords = normalizeOrderReportRecords(sources.mainRecords);
+    const canceled = buildCanceledOrderIndex(orderRecords);
+    const mainRecords = orderRecords.filter(row => !canceled(row.op, row.codigo));
+    const complements=buildComplementIndex(orderRecords,canceled);
+    const sourceRows = prog.normalizeSourceRecords(records);
+    const rows = sourceRows.filter(row => !canceled(row.NUMERO, row.CODIGO));
+    const d36=buildD36Index(sourceRows,reference,canceled);
     const products = prog.buildProducts(rows, reference);
     const byKey = new Map(products.map(p => [p.key, p]));
     const ting = new Map();
@@ -77,6 +81,7 @@ function buildReports(records, now = new Date(), sources = {}) {
     const malotes = alerts.evaluateRecords(alerts.buildOperationalAlertRecords(mainRecords,[],{now:reference}),maloteRule,{now:reference})
         .map(a => ({...item({numero:a.op,codigo:a.codigo,sector:a.record.maloteSetor,sectorLabel:a.record.descSetor,etiqueta:a.record.etiqueta},a.message)})).sort(byProduct);
     const cores = alerts.buildForecastAlerts(sources.colorRecords,'colors',now)
+        .filter(a => !canceled('', a.codigo))
         .map(a => ({...item({codigo:a.codigo,delivery:a.forecastLabel,sector:'D01',sectorLabel:'Cores'},a.message),
             notes:a.observation, responsible:a.cliente, forecast:a.forecast, detailLabel:'Previsão da cor' }))
         .sort((a,b) => b.forecast.localeCompare(a.forecast) || byProduct(a,b));
@@ -85,7 +90,7 @@ function buildReports(records, now = new Date(), sources = {}) {
         { type:'entregas', grouping:'delivery', title:'Prog Feira - entregas em atraso', description:'Produtos ativos com entrega anterior ao dia de referência, agrupados da data menos atrasada para a mais atrasada. Hoje não é atraso. Datas sem ano seguem a regra do Prog Feira.', warnings: missingDelivery ? `${missingDelivery} produtos sem entrega válida não foram classificados.` : '', items:late },
         { type:'malotes', grouping:'malote-halves', title:'Malotes pendentes', description:'Pedidos com malote nos setores 88/83 e parte principal em 20/26. Setor 88 na metade superior e setor 83 na inferior de cada folha.', warnings:'', items:malotes },
         { type:'cores', title:'Cores - previsões para hoje e em atraso', description:'Mesma regra do alerta de cores: previsão para hoje ou vencida, sem data de recebimento nem envio ao cliente. Cada card representa uma pendência de cor.', warnings:'', items:cores },
-        ...buildStylistReports(mainRecords,products,reference,day,{...sources,d36Records:rows})
+        ...buildStylistReports(orderRecords,products,reference,day,{...sources,d36Records:sourceRows})
     ].map(report => ({ ...report, referenceDay:day }));
 }
 

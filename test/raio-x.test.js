@@ -29,6 +29,14 @@ test('não cruza variantes de produto ou OFs diferentes, nem cria cards secundá
     assert.ok(products.every(p => p.malotes.length === 0));
 });
 
+test('oculta a OF cancelada no Raio X e mantém outra OF ativa do mesmo código', () => {
+    const products = rx.build([
+        row('01', {op:'000123'}), row('D01', {op:'000123',rawRows:[{'Status Estilo':' Pedido  cancelado '}]}),
+        row('13', {op:'456'}), row('01', {op:'123'}), row('01', {op:'123', codigo:'01.00.123B'})
+    ]);
+    assert.deepEqual(products.map(item => [item.op,item.codigo]), [['456','01.00.123A'],['123','01.00.123A'],['123','01.00.123B']]);
+});
+
 test('inclui todos os setores solicitados e normaliza setores numéricos', () => {
     const products = rx.build([...rx.SECTORS.map(s => row(s)), row('1'), row('088', { partes: ['D7'] }), row('83', { parte: 'D3' })]);
     assert.equal(products.length, 1);

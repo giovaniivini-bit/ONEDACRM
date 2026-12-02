@@ -1,15 +1,17 @@
 # Relatórios automáticos
 
-Gerar e guardar PDFs e snapshots automaticamente às 07:00 e 13:30 de America/Sao_Paulo,
-ou sob demanda pelo botão Gerar relatórios.
-Sincronização geral e do Prog Feira atualiza dados sem gerar PDFs.
-O agendamento roda na VPS, sem dependência de navegador ou computador do usuário.
+A geração de novas versões é sob demanda, pelo botão Gerar relatórios.
+O histórico mantém os PDFs e snapshots já salvos. Na tela, clicar na foto
+do produto abre o visualizador de imagens do CRM. O histórico em tela
+omite OFs com status de estilo Pedido cancelado. Novos relatórios e PDFs
+também as excluem; PDFs salvos preservam a versão original. A sincronização geral e a
+da Prog Feira atualizam as fontes sem gerar PDFs.
 Não há envio externo nesta fase.
 
 1. Regras e testes: M00 >5, M02 >7 dias na própria parte TF/D43; entrega anterior
    ao dia de referência de São Paulo, com os critérios atuais do Prog Feira;
    malotes e cores com as mesmas funções de domínio usadas pelos alertas.
-2. PDFs persistidos e índice atômico: cada horário guarda oito versões novas,
+2. PDFs persistidos e índice atômico: cada geração guarda oito versões novas,
    sem apagar versões anteriores; falha não publica relatório parcial.
 3. Tela de histórico com descrição, data da fonte, cards e PDF já pronto para abrir.
 4. Validar regras nas fronteiras, reinício/falha da fonte, rotas e PDF renderizado;
@@ -55,8 +57,7 @@ POST /api/automatic-reports/generate exige a autenticação administrativa exist
 agendamento/exclusão. Requisições manuais simultâneas compartilham um lote; depois
 que ele termina, outro clique pode criar novas versões. Falha de fonte/PDF não
 publica lote parcial nem altera o índice anterior. A geração manual não escreve
-schedule-runs.json nem scheduleKey: o agendamento continua independente e com
-suas travas de horário/deduplicação. Sincronizar planilhas continua sem gerar PDFs.
+schedule-runs.json nem scheduleKey. Sincronizar planilhas continua sem gerar PDFs.
 
 Validação: 212 testes completos aprovados e revisão independente sem achados.
 Edge com histórico temporário validou login/cancelamento, falha com preservação,
@@ -154,31 +155,13 @@ textos para reservar quatro linhas de previsão, mantendo semana/entrega, etique
 peças, status/descrição e setor/tempo. Se houver mais de quatro registros, outro
 card do mesmo tamanho continua as previsões, sem inflar o total de pendências.
 
-Agendamento nativo da VPS, com templates versionados em `deploy/`:
+## Agendamento desativado em 02/12/2026
 
-```sh
-cd /home/ubuntu/apps/ONEDACRM
-sudo install -m 644 deploy/oneda-crm-reports.service /etc/systemd/system/oneda-crm-reports.service
-sudo install -m 644 deploy/oneda-crm-reports.timer /etc/systemd/system/oneda-crm-reports.timer
-sudo systemd-analyze verify /etc/systemd/system/oneda-crm-reports.service /etc/systemd/system/oneda-crm-reports.timer
-sudo systemctl daemon-reload
-sudo systemctl enable --now oneda-crm-reports.timer
-sudo systemctl restart oneda-crm-reports.timer
-systemctl list-timers oneda-crm-reports.timer
-journalctl -u oneda-crm-reports.service -n 10 --no-pager
-```
-
-O timer tem dois OnCalendar com fuso explícito, sem atraso aleatório. Persistent
-é false: horário perdido não é recuperado depois. Restart=no impede repetições
-cinco minutos depois. O runner e a rota agendada admitem início somente nos minutos
-07:00 e 13:30 de São Paulo. Uma execução admitida pode terminar depois; sua data
-de geração registra o início, não a conclusão do processamento.
-`scripts/generate-scheduled-reports.cjs` chama POST /api/automatic-reports/scheduled,
-exclusivo para acesso direto loopback, Host local e token administrativo, sem
-cabeçalhos de proxy. Autentica
-com `/home/ubuntu/.config/oneda-crm/admin-token` (modo 600) e valida os oito tipos
-gerados com fonte ao vivo. Não envia credencial a destinos externos nem segue
-redirecionamentos. Logs contêm apenas resultado, tipos e quantidades.
+O timer `oneda-crm-reports.timer` da VPS está inativo e desabilitado.
+A rota antiga `POST /api/automatic-reports/scheduled` responde HTTP 410.
+Os arquivos do agendamento anterior e seu registro de execuções são históricos.
+A rota administrativa `POST /api/automatic-reports/generate` continua sendo
+acionada pelo botão Gerar relatórios.
 
 ## Correção de 05/11/2026 — somente horários e exclusão em lote
 

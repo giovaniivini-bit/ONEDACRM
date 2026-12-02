@@ -14,7 +14,9 @@ logo após Pend. Setor 01.
 
 Um card por OF e código completo, reunindo os setores 01, 02, 03, 04, 05G, 43, CM1,
 05, 06, 12, 13, 20, 26, 31 e 106. Produtos diferentes da mesma OF não são unidos.
-Os setores secundários não criam cards por si só.
+Os setores secundários não criam cards por si só. OFs com status de estilo
+Pedido cancelado ficam fora dos cards e dos totais. Outras OFs ativas com o
+mesmo código continuam visíveis.
 
 Cor D01 e aviamento X01 são cruzados pela mesma OF e código completo.
 Filtros Com cor e Com aviamento são inclusivos: o produto que tem ambas aparece

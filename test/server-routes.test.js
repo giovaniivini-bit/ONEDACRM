@@ -419,12 +419,16 @@ test('excluir PDFs selecionados ou todos exige autorização e valida todo o lot
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(reportsDir,'index.json'))),[]);
 });
 
-test('rota agendada exige POST autenticado e mantém recursos internos inacessíveis',async()=>{
-    assert.equal((await request({route:'/api/automatic-reports/scheduled'})).status,405);
-    assert.equal((await request({method:'POST',route:'/api/automatic-reports/scheduled'})).status,401);
+test('rota agendada está desativada mesmo com autenticação e mantém recursos internos inacessíveis',async()=>{
+    assert.equal((await request({route:'/api/automatic-reports/scheduled'})).status,410);
+    assert.equal((await request({method:'POST',route:'/api/automatic-reports/scheduled'})).status,410);
     const headers={'X-CRM-Admin-Token':'route-test-secret'};
-    assert.equal((await request({method:'POST',route:'/api/automatic-reports/scheduled',headers:{...headers,Host:'crm.example'}})).status,403);
-    assert.equal((await request({method:'POST',route:'/api/automatic-reports/scheduled',headers:{...headers,'X-Forwarded-For':'203.0.113.1'}})).status,403);
+    const indexPath=path.join(reportsDir,'index.json');
+    const before=fs.existsSync(indexPath) ? fs.readFileSync(indexPath,'utf8') : null;
+    const scheduled=await request({method:'POST',route:'/api/automatic-reports/scheduled',headers});
+    assert.equal(scheduled.status,410);
+    assert.equal(JSON.parse(scheduled.body).success,false);
+    assert.equal(fs.existsSync(indexPath) ? fs.readFileSync(indexPath,'utf8') : null,before);
     assert.equal((await request({route:'/report-schedule.js'})).status,404);
     assert.equal((await request({route:'/data/automatic-reports/schedule-runs.json'})).status,404);
 });

@@ -37,15 +37,29 @@ test('segmentos destacam PP SAMPLE e data próxima, preservando HTML como texto 
 });
 test('tela escapa complementos e mantém apenas spans controlados para os destaques',()=>{
  const fs=require('node:fs'),vm=require('node:vm');
- const root={CRMAutomaticReportGroups:groups};vm.runInNewContext(fs.readFileSync(require.resolve('../automatic-reports-view'),'utf8'),{window:root});
- const container={innerHTML:'',querySelector:()=>({addEventListener(){}}),querySelectorAll:()=>[]};
+ let clickPhoto, lightbox;
+ const root={CRMAutomaticReportGroups:groups,crmOpenImageLightbox:(...args)=>{lightbox=args;}};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../automatic-reports-view'),'utf8'),{window:root});
+ const photoButton={
+  dataset:{reportLarge:'/foto-original',reportNumber:'1',reportLargeFallback:'/foto-alternativa'},
+  querySelector:()=>({alt:code}),addEventListener:(event,fn)=>{if(event==='click')clickPhoto=fn;}
+ };
+ const container={
+  innerHTML:'',querySelector:()=>({addEventListener(){}}),
+  querySelectorAll:selector=>selector==='[data-report-image]'?[photoButton]:[]
+ };
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- root.CRMAutomaticReportsView.render(container,{reports:[],selected:{id:'test',title:'Test',type:'cores',referenceDay:'2026-11-17',generatedAt:now,sourceTimestamp:now,items:[{codigo:code,d36:[{numero:'1',sector:'01F',date:'17/12'}],complements:[{label:'Comp1',value:'<script>x</script> PP SAMPLE 13/11',numero:'1'}]}]},escape:esc,image:()=>({hasImage:false})});
+ root.CRMAutomaticReportsView.render(container,{reports:[],selected:{id:'test',title:'Test',type:'cores',referenceDay:'2026-11-17',generatedAt:now,sourceTimestamp:now,items:[{codigo:code,d36:[{numero:'1',sector:'01F',date:'17/12'}],complements:[{label:'Comp1',value:'<script>x</script> PP SAMPLE 13/11',numero:'1'}]}]},escape:esc,image:()=>({hasImage:true,thumbUrl:'/miniatura',largeUrl:'/foto-original',largeFallbackUrl:'/foto-alternativa'})});
  assert.ok(container.innerHTML.includes('&lt;script&gt;x&lt;/script&gt;'));
  assert.ok(!container.innerHTML.includes('<script>'));
  assert.ok(container.innerHTML.includes('automatic-report-pp-highlight">13/11</span>'));
  assert.ok(container.innerHTML.includes('automatic-report-card-with-complements'));
  assert.ok(container.innerHTML.includes('D36: 01F - 17/12'));
+ assert.match(container.innerHTML, /<button type="button" class="automatic-report-image" aria-label="Ampliar imagem de /);
+ assert.match(container.innerHTML, /data-report-large="\/foto-original"/);
+ assert.doesNotMatch(container.innerHTML, /07:00|13:30/);
+ clickPhoto();
+ assert.deepEqual(lightbox,['/foto-original',code,'OF 1','/foto-alternativa']);
 });
 test('PDF mantém oito cards curtos e continua complementos extensos integralmente nos limites',async t=>{
  const base={codigo:code,complements:[{label:'Comp1',value:'PP SAMPLE 13/11',numero:'1'}]};

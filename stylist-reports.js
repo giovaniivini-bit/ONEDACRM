@@ -3,9 +3,10 @@ const raioX = require('./raio-x');
 const {getRecordField} = require('./alerts-engine');
 const {isEstampaStatusPendente} = require('./setor01-related-sectors');
 const prog = require('./prog-feira');
+const {consolidateStylistItems} = require('./automatic-report-groups');
 
 const orderKey=(op,code)=>JSON.stringify([String(op || '').trim().toUpperCase(),String(code || '').trim().toUpperCase()]);
-function buildComplementIndex(records) {
+function buildComplementIndex(records, isCanceledOrder) {
     const byOrder=new Map();
     for(const row of records || []) {
         const code=String(row.codigo || '').trim().toUpperCase();
@@ -17,11 +18,11 @@ function buildComplementIndex(records) {
             if(!byOrder.get(key).some(old=>old.field===field&&old.value===value))byOrder.get(key).push(entry);
         }
     }
-    return buildOrderLookup(byOrder);
+    return buildOrderLookup(byOrder, isCanceledOrder);
 }
 
 // Preserve exact OF matches; leading-zero aliases are safe only when unique.
-function buildOrderLookup(byOrder) {
+function buildOrderLookup(byOrder, isCanceledOrder = () => false) {
     const byCode=new Map();
     for(const [key,entries] of byOrder) {
         const code=JSON.parse(key)[1];if(!byCode.has(code))byCode.set(code,[]);
@@ -33,16 +34,20 @@ function buildOrderLookup(byOrder) {
         const alias=orderKey(op.replace(/^0+(?=\d)/,''),code);
         if(!aliases.has(alias))aliases.set(alias,new Set());aliases.get(alias).add(key);
     }
-    return (op,code)=>{
-        const exact=orderKey(op,code);if(byOrder.has(exact))return byOrder.get(exact);
-        const number=String(op || '').trim();
-        if(!number)return byCode.get(String(code || '').trim().toUpperCase()) || [];
-        const candidates=/^\d+$/.test(number)?aliases.get(orderKey(number.replace(/^0+(?=\d)/,''),code)):null;
-        return candidates?.size===1?byOrder.get([...candidates][0]):[];
+    return (op, code) => {
+        const exact = orderKey(op, code);
+        let entries = byOrder.get(exact);
+        const number = String(op || '').trim();
+        if (!entries && !number) entries = byCode.get(String(code || '').trim().toUpperCase());
+        if (!entries && /^\d+$/.test(number)) {
+            const candidates = aliases.get(orderKey(number.replace(/^0+(?=\d)/, ''), code));
+            if (candidates?.size === 1) entries = byOrder.get([...candidates][0]);
+        }
+        return (entries || []).filter(entry => !isCanceledOrder(entry.numero, code));
     };
 }
 
-function buildD36Index(records, reference=new Date()) {
+function buildD36Index(records, reference=new Date(), isCanceledOrder) {
     const byOrder=new Map();
     const activeSectors=new Set(prog.FLOW.filter(item=>item.code!=='01Z').map(item=>item.code));
     for(const row of prog.normalizeSourceRecords(records)) {
@@ -57,7 +62,7 @@ function buildD36Index(records, reference=new Date()) {
         if(!byOrder.has(key))byOrder.set(key,[]);
         if(!byOrder.get(key).some(old=>old.sector===sector&&old.date===date))byOrder.get(key).push(entry);
     }
-    return buildOrderLookup(byOrder);
+    return buildOrderLookup(byOrder, isCanceledOrder);
 }
 
 const STYLIST_IDS = ['camila','ketlyn','joyce','thamires'];
@@ -86,12 +91,13 @@ function normalizeOrderReportRecords(records) {
         const key=JSON.stringify([op,setor,codigo.toUpperCase()]);
         const comp=number=>[...new Set((Array.isArray(row.rawRows)?row.rawRows:Array.isArray(row.sourceRows)?row.sourceRows:[row.raw || row]).map(raw=>getRecordField(raw,[`Comp${number}`])).map(value=>String(value || '').trim()).filter(value=>value&&!/^[-—–]+$/.test(value)))];
         const quantity=parseInt(field(['Qtde Original','Qtde','Quantidade','Qtd Original','Qtd']).replace(/[^0-9]/g,''),10)||0;
-        if(groups.has(key)) {const group=groups.get(key);group.qtdeOriginal+=quantity;for(const n of [1,2])group[`comp${n}`]=[...new Set([...group[`comp${n}`],...comp(n)])];group.partes=[...new Set([...group.partes,field(['Parte','PARTE'])].filter(Boolean))];continue;}
+        const statusEstilo=raioX.getSheetStyleStatus(row);
+        if(groups.has(key)) {const group=groups.get(key);if(raioX.isCanceledStyle(statusEstilo))group.statusEstilo=statusEstilo;group.qtdeOriginal+=quantity;for(const n of [1,2])group[`comp${n}`]=[...new Set([...group[`comp${n}`],...comp(n)])];group.partes=[...new Set([...group.partes,field(['Parte','PARTE'])].filter(Boolean))];continue;}
         groups.set(key,{
             op,codigo,setor,comp1:comp(1),comp2:comp(2),qtdeOriginal:quantity,partes:[field(['Parte','PARTE'])].filter(Boolean),
             descSetor:field(['Desc Setor','Descrição Setor','Descricao Setor','Descrio Setor']),
             descricao:field(['Produto Descrição','Produto Descricao','Produto Descrio','Desc Produto','Descrição','Descricao']),
-            statusEstilo:field(['Produto Status','Status Estilo','Situação Estilo','Situacao Estilo','Status Prod','Status Estampa','Sit Estilo','Desc Estilo']),
+            statusEstilo,
             semanaPedido:field(['Ped Desc Período','Ped Desc Periodo','Ped Desc Perodo','Ped Período','Ped Periodo','Ped Perodo','Desc Período OP','Desc Periodo OP','Desc Perodo OP','Período OP','Semana']),
             etiqueta:field(['Etiqueta','Etq','Desc Etiqueta','Cód Etiqueta','Cod Etiqueta']),
             diasParado:parseInt(field(['Dias Parado','Dias Parado Setor','Dias No Setor','Dias Parado no Setor','Dias']).replace(/[^0-9]/g,''),10)||0,
@@ -102,8 +108,9 @@ function normalizeOrderReportRecords(records) {
 }
 
 function buildStylistReports(orderRecords, sampleProducts, reference, day, sources={}) {
-    const complements=buildComplementIndex(orderRecords);
-    const d36=buildD36Index(sources.d36Records,reference);
+    const canceled = raioX.buildCanceledOrderIndex(orderRecords);
+    const complements=buildComplementIndex(orderRecords,canceled);
+    const d36=buildD36Index(sources.d36Records,reference,canceled);
     const enrich=products=>raioX.enrichWithSheets(products,sources.colorRecords,sources.trimRecords);
     const orderParts=new Map();
     for(const row of orderRecords) {
@@ -165,24 +172,4 @@ function buildStylistReports(orderRecords, sampleProducts, reference, day, sourc
     });
 }
 
-function consolidateStylistItems(items) {
-    const groups=new Map();
-    for(const item of items) {
-        const key=JSON.stringify([item.groupKey,String(item.codigo).trim().toUpperCase()]);
-        if(!groups.has(key))groups.set(key,[]);
-        groups.get(key).push(item);
-    }
-    return [...groups.values()].map(rows=>{
-        const first=rows[0];
-        const orders=[...new Set(rows.map(row=>String(row.numero || '').trim()).filter(Boolean))];
-        const partRefs=[...new Set(rows.flatMap(row=>(row.parts || []).map(part=>JSON.stringify([String(row.numero || '').trim(),String(part).trim().toUpperCase()]))))];
-        const join=field=>[...new Set(rows.map(row=>row[field]).filter(value=>value!==undefined&&value!==null&&value!==''))].join(' | ');
-        const forecasts=[...new Map(rows.flatMap(row=>row.forecasts || []).map(entry=>[JSON.stringify(entry),entry])).values()];
-        return {...first,consolidated:true,orders,orderCount:orders.length,partCount:partRefs.length,partsKnown:rows.every(row=>row.parts?.length),
-            occurrences:rows,d36:[...new Map(rows.flatMap(row=>row.d36 || []).map(entry=>[JSON.stringify(entry),entry])).values()],complements:[...new Map(rows.flatMap(row=>row.complements || []).map(entry=>[JSON.stringify(entry),entry])).values()],forecasts,reason:join('reason'),sector:join('sector'),sectorLabel:join('sectorLabel'),delivery:join('delivery'),
-            movementDate:join('movementDate'),daysInSector:rows.some(row=>row.daysInSector!=null)?Math.max(...rows.filter(row=>row.daysInSector!=null).map(row=>row.daysInSector)):null,
-            etiqueta:join('etiqueta'),description:join('description'),styleStatus:join('styleStatus'),customerProgram:join('customerProgram'),
-            quantity:rows.reduce((total,row)=>total+(Number(row.quantity)||0),0)};
-    });
-}
 module.exports={buildD36Index,buildComplementIndex,STYLIST_IDS,SECTIONS,normalizeOrderReportRecords,buildStylistReports,consolidateStylistItems};

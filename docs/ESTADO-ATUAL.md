@@ -1,5 +1,13 @@
 # Estado atual — Oneda CRM
 
+## Relatórios — geração sob demanda e ampliação de fotos (02/12/2026)
+
+A geração agendada foi desativada. O timer da VPS está inativo e desabilitado,
+e a rota antiga responde HTTP 410. O botão Gerar relatórios segue disponível.
+As imagens dos cards abrem no visualizador do CRM. O histórico foi preservado.
+Raio X, cards e novos relatórios omitem OFs com status Pedido cancelado, sem
+remover OFs ativas do mesmo código. Os PDFs anteriores mantêm a versão original.
+
 ## Prog CQ — disponibilidade de malha por setor (30/11/2026)
 
 O filtro considera a coluna K nas semanas selecionadas. Basta uma parte fora de

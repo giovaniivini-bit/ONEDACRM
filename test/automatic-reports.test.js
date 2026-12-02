@@ -5,7 +5,7 @@ const os=require('node:os');
 const path=require('node:path');
 const {buildReports,referenceDay,createReportStore}=require('../automatic-reports');
 const {createPdfRenderer,planReportPages}=require('../automatic-reports-pdf');
-const {groupReportItems}=require('../automatic-report-groups');
+const {groupReportItems,consolidateStylistItems,visibleReportItems}=require('../automatic-report-groups');
 const sources={mainRecords:[{'Número':'1','Código':'A','Setor':'01'}],colorRecords:[],trimRecords:[]};
 const now=new Date('2026-11-05T01:00:00Z'); // 04/11 in São Paulo.
 const main=(code,extra={})=>({NUMERO:'123',CODIGO:code,OP:'01B',SETOR:'ESTILO',PARTE:'FE',FLUXO:'D36',QTDE_PEND:'4',DT_SAIDA:'01/11/2026',FICHA:'03/11/2026',TIPO:'1',...extra});
@@ -35,6 +35,53 @@ test('atraso usa entrega FE, exclui hoje/futuro/inválidas/cancelados sem confun
     assert.deepEqual(report.items.map(p=>p.codigo),['LATE','NOYEAR']);
     assert.ok(report.items.every(p=>p.reason.includes('1 dia em atraso')));
     assert.ok(report.warnings);
+});
+
+test('novos relatórios omitem pedidos cancelados e mantêm outra OF ativa do mesmo produto', () => {
+    const code='01.14.00.1000';
+    const mainRecords=[
+        {'Número':'00123','Código':code,'Setor':'01','Produto Status':'PENDENTE DESENVOLVIMENTO'},
+        {'Número':'00123','Código':code,'Setor':'01','Produto Status':'PEDIDO CANCELADO'},
+        {'Número':'456','Código':code,'Setor':'01','Produto Status':'PENDENTE DESENVOLVIMENTO'}
+    ];
+    const reports=buildReports([
+        main(code),tf(code,'M00','10/10/2026'),
+        main(code,{NUMERO:'456'}),tf(code,'M00','10/10/2026',{NUMERO:'456'})
+    ],now,{mainRecords,colorRecords:[]});
+    assert.deepEqual(reports[0].items.map(item=>item.numero),['456']);
+    assert.deepEqual(reports[1].items.map(item=>item.numero),['456']);
+    const stylist=reports.find(report=>report.stylist==='camila');
+    assert.ok(stylist.items.length);
+    assert.ok(stylist.items.every(item=>item.orders.length===1 && item.orders[0]==='456'));
+});
+
+test('cancelar uma OF não transforma uma associação ambígua de complementos em correspondência', () => {
+    const code='01.14.00.1000';
+    const mainRecords=[
+        {'Número':'00123','Código':code,'Setor':'01','Produto Status':'PEDIDO CANCELADO','Comp1':'Cancelada'},
+        {'Número':'0123','Código':code,'Setor':'01','Produto Status':'PENDENTE DESENVOLVIMENTO','Comp1':'Outra OF'}
+    ];
+    const reports=buildReports([main(code)],now,{mainRecords,colorRecords:[]});
+    assert.equal(reports[1].items[0].numero,'123');
+    assert.deepEqual(reports[1].items[0].complements,[]);
+});
+
+test('histórico remove a ocorrência cancelada e recalcula o card com a OF ativa', () => {
+    const base={codigo:'A',groupKey:'pedido-cor',parts:['CO'],quantity:4};
+    const first={...base,numero:'001',styleStatus:'PEDIDO CANCELADO',reason:'cancelado',complements:[{numero:'001',label:'Comp1',value:'antigo'}]};
+    const second={...base,numero:'002',styleStatus:'LIBERADO PARA PRODUÇÃO',reason:'ativo'};
+    const [old]=consolidateStylistItems([first,second]);
+    const [visible]=visibleReportItems([old]);
+    assert.deepEqual(visible.orders,['002']);
+    assert.equal(visible.styleStatus,second.styleStatus);
+    assert.equal(visible.quantity,4);
+    assert.deepEqual(visible.complements,[]);
+    assert.deepEqual(visibleReportItems([old],order=>order==='002'),[]);
+    assert.equal(old.occurrences.length,2);
+    const [byCode]=visibleReportItems([{codigo:'A',numero:'',complements:[...first.complements,{numero:'002'}],d36:[{numero:'001'}]}],
+        order=>order==='001');
+    assert.deepEqual(byCode.complements,[{numero:'002'}]);
+    assert.deepEqual(byCode.d36,[]);
 });
 
 test('PDF real tem introdução, suporta relatório vazio e pagina cards com fotos maiores',async t=>{

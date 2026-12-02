@@ -9,11 +9,51 @@
     const sector = value => /^\d+$/.test(norm(value)) ? norm(value).replace(/^0+(?=\d)/, '').padStart(2, '0') : norm(value);
     const keyOf = row => JSON.stringify([norm(row.op), norm(row.codigo)]);
 
+    function isCanceledStyle(status) {
+        return norm(status).split(/\s+[|/]\s+/).some(value => value.replace(/\s+/g, ' ') === 'PEDIDO CANCELADO');
+    }
+
+    const STYLE_STATUS_FIELDS = ['Produto Status', 'Status Estilo', 'Situação Estilo', 'Situacao Estilo', 'Status Prod', 'Status Estampa', 'Sit Estilo', 'Desc Estilo'];
+
+    function getSheetStyleStatus(row) {
+        for (const field of STYLE_STATUS_FIELDS) {
+            const value = sheetHelpers.getRecordField(row, [field]);
+            if (value) return value;
+        }
+        return '';
+    }
+
+    function buildCanceledOrderIndex(records) {
+        const ordersByCode = new Map();
+        for (const row of records || []) {
+            const code = norm(row.codigo);
+            const order = norm(row.op);
+            if (!code || !order) continue;
+            if (!ordersByCode.has(code)) ordersByCode.set(code, new Map());
+            const orders = ordersByCode.get(code);
+            const canceled = isCanceledStyle(row.statusEstilo || row.statusProd) ||
+                row.rawRows?.some(source => isCanceledStyle(getSheetStyleStatus(source)));
+            orders.set(order, canceled || orders.get(order) === true);
+        }
+        return (order, code) => {
+            const orders = ordersByCode.get(norm(code));
+            if (!orders) return false;
+            const number = norm(order);
+            if (!number) return [...orders.values()].every(Boolean);
+            if (orders.has(number)) return orders.get(number) === true;
+            if (!/^\d+$/.test(number)) return false;
+            const numericOrder = number.replace(/^0+(?=\d)/, '');
+            const aliases = [...orders.keys()].filter(value => /^\d+$/.test(value) && value.replace(/^0+(?=\d)/, '') === numericOrder);
+            return aliases.length === 1 && orders.get(aliases[0]) === true;
+        };
+    }
+
     function build(records) {
+        const canceled = buildCanceledOrderIndex(records);
         const groups = new Map();
         for (const row of records || []) {
             // Do not join missing identifiers across unrelated products.
-            if (!norm(row.op) || !norm(row.codigo)) continue;
+            if (!norm(row.op) || !norm(row.codigo) || canceled(row.op, row.codigo)) continue;
             const key = keyOf(row);
             if (!groups.has(key)) groups.set(key, { rows: [], main: [] });
             const group = groups.get(key);
@@ -109,5 +149,5 @@
         return Object.fromEntries(Object.entries(names).map(([code, values]) => [code, [...values].sort().join(' / ')]));
     }
 
-    return { SECTORS, build, filter, sectorNames, buildSheetDetailsIndex, enrichWithSheets };
+    return { SECTORS, build, filter, sectorNames, buildSheetDetailsIndex, enrichWithSheets, isCanceledStyle, getSheetStyleStatus, buildCanceledOrderIndex };
 }));

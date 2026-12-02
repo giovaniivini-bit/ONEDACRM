@@ -1917,6 +1917,7 @@
                     reports:state.automaticReports, selected:state.automaticReport,
                     loading:state.automaticReportsLoading, error:state.automaticReportsError,
                     escape:escapeHtml, image:getProductImage, choose:loadAutomaticReport, refresh:loadAutomaticReports,
+                    isCanceledOrder:window.CRMRaioX.buildCanceledOrderIndex(state.allData),
                     remove:deleteAutomaticReport, deleting:state.automaticReportDeleting,
                     generate:generateAutomaticReports, generating:state.automaticReportGenerating,
                     selection:state.automaticReportSelection,
@@ -13433,6 +13434,9 @@
         }
     };
 
+    let imageLightboxOrigin;
+    let imageLightboxKeydown;
+
     window.crmOpenImageLightbox = (imageUrl, title, subtitle, fallbackUrl = '') => {
         const safeImageUrl = (value) => {
             const url = String(value || '').trim();
@@ -13451,18 +13455,21 @@
             document.body.appendChild(overlay);
         }
 
+        if (!overlay.contains(document.activeElement)) imageLightboxOrigin = document.activeElement;
+        if (imageLightboxKeydown) document.removeEventListener('keydown', imageLightboxKeydown);
+
         overlay.innerHTML = `
-            <div class="image-lightbox-content" onclick="event.stopPropagation()">
+            <div class="image-lightbox-content" role="dialog" aria-modal="true" aria-labelledby="crmImageLightboxTitle" onclick="event.stopPropagation()">
                 <div class="image-lightbox-header">
                     <div>
-                        <strong class="image-lightbox-title" style="color: #ffffff; font-size: 15px; font-family: monospace;"></strong>
+                        <strong class="image-lightbox-title" id="crmImageLightboxTitle" style="color: #ffffff; font-size: 15px; font-family: monospace;"></strong>
                         <div class="image-lightbox-subtitle" style="font-size: 12px; color: var(--text-muted); margin-top: 2px;"></div>
                     </div>
                     <div style="display: flex; align-items: center; gap: 10px;">
                         <a target="_blank" rel="noopener noreferrer" class="toolbar-pill-btn image-lightbox-original" style="padding: 4px 10px; font-size: 11.5px; text-decoration: none;" title="Abrir imagem original em nova aba">
                             <i class="fa-solid fa-arrow-up-right-from-square"></i> Original
                         </a>
-                        <button class="modal-close-btn" onclick="window.crmCloseImageLightbox()" title="Fechar (ESC)">&times;</button>
+                        <button type="button" class="modal-close-btn" onclick="window.crmCloseImageLightbox()" aria-label="Fechar imagem" title="Fechar (ESC)">&times;</button>
                     </div>
                 </div>
                 <img class="image-lightbox-img" onerror="window.crmHandleLightboxImageError(this)">
@@ -13477,18 +13484,24 @@
         subtitleElement.hidden = !subtitle;
         originalLink.href = resolvedImageUrl || '#';
         originalLink.hidden = !resolvedImageUrl;
-        imageElement.src = resolvedImageUrl;
         imageElement.dataset.fallbackUrl = resolvedFallbackUrl;
+        imageElement.src = resolvedImageUrl;
         imageElement.alt = String(title || 'Foto do Produto');
         overlay.style.display = 'flex';
 
-        const handleKeydown = (e) => {
-            if (e.key === 'Escape') {
+        const closeButton = overlay.querySelector('.modal-close-btn');
+        closeButton.focus({ preventScroll: true });
+        imageLightboxKeydown = event => {
+            if (event.key === 'Escape') {
+                event.preventDefault();
                 window.crmCloseImageLightbox();
-                document.removeEventListener('keydown', handleKeydown);
+            } else if (event.key === 'Tab') {
+                event.preventDefault();
+                const next = originalLink.hidden || document.activeElement === originalLink ? closeButton : originalLink;
+                next.focus({ preventScroll: true });
             }
         };
-        document.addEventListener('keydown', handleKeydown);
+        document.addEventListener('keydown', imageLightboxKeydown);
     };
 
     window.crmSearchMissingImages = (query) => {
@@ -13589,19 +13602,25 @@
         const fallbackUrl = image.dataset.fallbackUrl;
         if (fallbackUrl && image.dataset.fallbackTried !== '1') {
             image.dataset.fallbackTried = '1';
+            const originalLink = image.closest('.image-lightbox-content')?.querySelector('.image-lightbox-original');
+            if (originalLink) originalLink.href = fallbackUrl;
             image.src = fallbackUrl;
             return;
         }
 
         image.onerror = null;
+        const originalLink = image.closest('.image-lightbox-content')?.querySelector('.image-lightbox-original');
+        if (originalLink) originalLink.hidden = true;
         image.src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300"><rect fill="%231e293b" width="400" height="300"/><text fill="%2394a3b8" font-size="16" font-family="sans-serif" x="50%" y="50%" dominant-baseline="middle" text-anchor="middle">Imagem não disponível</text></svg>';
     };
 
     window.crmCloseImageLightbox = () => {
         const overlay = document.getElementById('crmImageLightboxOverlay');
-        if (overlay) {
-            overlay.style.display = 'none';
-        }
+        if (overlay) overlay.style.display = 'none';
+        if (imageLightboxKeydown) document.removeEventListener('keydown', imageLightboxKeydown);
+        imageLightboxKeydown = null;
+        if (imageLightboxOrigin?.isConnected) imageLightboxOrigin.focus({ preventScroll: true });
+        imageLightboxOrigin = null;
     };
 
     window.crmGeneratePDFReport = () => {
