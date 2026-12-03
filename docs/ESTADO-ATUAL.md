@@ -780,7 +780,7 @@ Backup: /home/ubuntu/backups/oneda-crm-delivery-20261104-d690d3e.
 
 Seletor Todos/Camila/Ketlyn/Joyce/Thamires/Sem estilista nas duas telas, com
 estados independentes e limpeza integrada. Classificação única product-stylist.js:
-Camila 01.11/12/14/16; Ketlyn 01.13/15; Joyce 02.10–19, 05 e 13.10–19;
+Camila 01.11/12/14/16; Ketlyn 01.13/15; Joyce 02.10–20, 05, 13.10–20 e 21.12–20;
 Thamires 01.17/18/19/20, 03.01 e 15. Demais códigos: Sem estilista. Limites de
 sala não confundem 01.12 com 01.120 nem 05 com 050. Usuário confirmou 01.11/12
 Camila e 01.19/20 Thamires; demais prefixos originais preservados.

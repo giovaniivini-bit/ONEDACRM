@@ -134,7 +134,7 @@ consideram os produtos filtrados; total da base continua identificado no subtít
 ## Estilistas por código (03/11/2026)
 
 Raio X e Prog Feira compartilham product-stylist.js. Camila: 01.11/12/14/16;
-Ketlyn: 01.13/15; Joyce: 02.10–19, 05, 13.10–19; Thamires: 01.17/18/19/20,
+Ketlyn: 01.13/15; Joyce: 02.10–20, 05, 13.10–20 e 21.12–20; Thamires: 01.17/18/19/20,
 03.01, 15. Sem regra: Sem estilista. Confirmação do usuário atribui 01.11/12 a
 Camila e 01.19/20 a Thamires, preservando demais prefixos; não usar o exemplo
 inicial conflitante 01.12 para Thamires. Não altera registros da planilha.

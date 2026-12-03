@@ -6,14 +6,14 @@ const related=require('../setor01-related-sectors');
 const prog=require('../prog-feira');
 
 test('classifica todos os prefixos, mantendo 01.12 com Camila e sufixos completos',()=>{
-    const rules={camila:['01.11','01.12','01.14','01.16'],joyce:['02.10','02.14','02.19','05.20','13.10','13.15','13.19'],thamires:['01.17','01.18','03.01','15.14','01.20','01.19'],ketlyn:['01.13','01.15']};
+    const rules={camila:['01.11','01.12','01.14','01.16'],joyce:['02.10','02.14','02.19','02.20','05.20','13.10','13.15','13.19','13.20', ...Array.from({length:9}, (_, index) => '21.' + (12 + index))],thamires:['01.17','01.18','03.01','15.14','01.20','01.19'],ketlyn:['01.13','01.15']};
     for(const [name,prefixes] of Object.entries(rules))for(const prefix of prefixes) {
         for(const suffix of ['','.00.0000','.01.1000A']) assert.equal(stylists.classify(` ${prefix}${suffix} `),name,prefix+suffix);
     }
 });
 test('não confunde salas semelhantes nem adivinha estilista para códigos sem regra',()=>{
     for(const code of ['02.1.00.1000','13.1.00.1000']) assert.equal(stylists.classify(code),'none');
-    for(const code of ['',null,undefined,'ON.12.0119A','01.10.00.1000','02.20.01.1000','13.20.00.1000','03.02.00.1000','01.120.00.1000','050.20.00.1000','02.100.00.1000','13.100.00.1000','101.12.00.1000']) assert.equal(stylists.classify(code),'none',String(code));
+    for(const code of ['',null,undefined,'ON.12.0119A','01.10.00.1000','02.21.01.1000','13.21.00.1000','21.11.00.1000','21.21.00.1000','21.120.00.1000','03.02.00.1000','01.120.00.1000','050.20.00.1000','02.100.00.1000','13.100.00.1000','101.12.00.1000']) assert.equal(stylists.classify(code),'none',String(code));
     assert.equal(stylists.label('none'),'Sem estilista');
 });
 test('Raio X combina estilista com setor, pendência e busca sem alterar consolidação',()=>{

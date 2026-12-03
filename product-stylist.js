@@ -7,7 +7,7 @@
     const OPTIONS=[['camila','Camila'],['ketlyn','Ketlyn'],['joyce','Joyce'],['thamires','Thamires'],['none','Sem estilista']];
     const RULES=[
         ['camila',/^01\.(?:11|12|14|16)(?:\.|$)/],
-        ['joyce',/^(?:02\.1\d|05|13\.1\d)(?:\.|$)/],
+        ['joyce',/^(?:02\.(?:1\d|20)|05|13\.(?:1\d|20)|21\.(?:1[2-9]|20))(?:\.|$)/],
         ['thamires',/^(?:01\.(?:17|18|19|20)|03\.01|15)(?:\.|$)/],
         ['ketlyn',/^01\.(?:13|15)(?:\.|$)/]
     ];
