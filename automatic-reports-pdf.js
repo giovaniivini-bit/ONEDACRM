@@ -117,11 +117,33 @@ function createPdfRenderer(resolveImage) {
             const w=doc.page.width;
             const first=pageNumber===0;
             doc.font('Helvetica-Bold').fontSize(10).fillColor('#122234').text(report.title,24,10,{width:w-48,height:12,ellipsis:true});
-            line(`Referência: ${report.referenceDay.split('-').reverse().join('/')} | Gerado: ${new Date(report.generatedAt).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})} | ${report.items.length} ${report.countLabel || (report.type==='cores'?'pendências':'produtos')}${report.stylist?` | ${report.uniqueProducts} ${report.items.some(item=>item.consolidated)?'produtos únicos':'produtos/OFs'}`:''} | ${report.items.some(item=>item.consolidated)?'Cards - ':''}Folha ${pageNumber+1} de ${pages.length}`,24,23,w-48,6.5,'#263445',9);
+            line(`Referência: ${report.referenceDay.split('-').reverse().join('/')} | Gerado: ${new Date(report.generatedAt).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})} | ${report.volume?.length ?? report.items.length} ${report.countLabel || (report.type==='cores'?'pendências':'produtos')}${report.stylist?` | ${report.uniqueProducts} ${report.items.some(item=>item.consolidated)?'produtos únicos':'produtos/OFs'}`:''} | ${report.items.some(item=>item.consolidated)?'Cards - ':''}Folha ${pageNumber+1} de ${pages.length}`,24,23,w-48,6.5,'#263445',9);
             const top=first?52:34;
             if(first) {
                 line(report.description,24,33,w-48,6.5,'#263445',9);
                 if(report.warnings) line(report.warnings,24,43,w-48,6,'#a14d00',9);
+            }
+            if(report.volume) {
+                const gap=16, width=(w-48-gap)/2, height=148, rowsPerColumn=Math.ceil(report.volume.length/2);
+                report.volume.forEach(({title,total,rows},index)=>{
+                    const x=24+Math.floor(index/rowsPerColumn)*(width+gap);
+                    const y=top+(index%rowsPerColumn)*(height+gap);
+                    doc.roundedRect(x,y,width,height,5).fillAndStroke('#ffffff','#cbd5e1');
+                    doc.roundedRect(x,y,width,27,5).fill('#e0f2fe');
+                    doc.font('Helvetica-Bold').fontSize(11).fillColor('#075985').text(title,x+12,y+8,{width:width-80,height:15,ellipsis:true});
+                    doc.text(String(total),x+width-58,y+8,{width:46,align:'right'});
+                    line('Estilista',x+12,y+37,width-100,8);
+                    doc.text('Produtos',x+width-137,y+37,{width:56,align:'right'});
+                    doc.text('% do total',x+width-63,y+37,{width:51,align:'right'});
+                    rows.forEach(({stylist,quantity,percent},row)=>{
+                        const rowY=y+57+row*20;
+                        doc.moveTo(x+12,rowY-4).lineTo(x+width-12,rowY-4).stroke('#e2e8f0');
+                        line(stylist,x+12,rowY,width-145,11);
+                        doc.font('Helvetica').fontSize(11).fillColor('#263445').text(String(quantity),x+width-119,rowY,{width:38,align:'right'});
+                        doc.text(`${percent}%`,x+width-63,rowY,{width:51,align:'right'});
+                    });
+                });
+                continue;
             }
             if(!report.items.length && report.type!=='malotes'&&!report.sections) { line('Nenhum produto atende aos critérios nesta sincronização.',24,top,w-48,12); continue; }
             for(const section of layout.headings) {

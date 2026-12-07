@@ -493,7 +493,7 @@ test('geração manual exige POST administrativo, atualiza fontes e preserva his
         const [first, concurrent] = await Promise.all([request({ method: 'POST', route, headers }), request({ method: 'POST', route, headers })]);
         assert.equal(first.status, 200); assert.equal(concurrent.status, 200);
         const result = JSON.parse(first.body);
-        assert.equal(result.generatedReports.length, 8); assert.equal(result.isLive, true);
+        assert.equal(result.generatedReports.length, 9); assert.equal(result.isLive, true);
         assert.deepEqual(JSON.parse(concurrent.body).generatedReports, result.generatedReports);
         assert.equal(urls.length, 4);
         const id = result.generatedReports[0].id;

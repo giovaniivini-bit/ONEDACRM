@@ -4,6 +4,19 @@ Registro consolidado em 12/10/2026 a partir desta conversa e dos documentos do c
 Não é transcrição integral. O código e a VPS devem ser verificados para confirmar o
 estado presente, especialmente após alterações realizadas por outros agentes.
 
+## Volume Estilo (07/12/2026)
+
+O botão Gerar relatórios cria o Volume Estilo primeiro, seguido dos oito
+relatórios detalhados. Os seis indicadores contam códigos completos distintos
+por tema. Cada quadro mostra o total geral, a quantidade e o percentual de
+Ketlyn, Camila, Joyce e Thamires. O total inclui produtos sem estilista
+atribuída. Quando o total é zero, os percentuais exibem 0%.
+
+As pendências de cor, aviamento e estampa e as amostras iniciais e em atraso
+usam os mesmos critérios dos relatórios por estilista. O indicador do fluxo
+de 02A a 02C inclui 02A, 02E, 02M, 02B, 01C, 01E, 1E2 e 02C, com saldo
+pendente no fluxo principal da Prog Feira. Tela e PDF usam o mesmo snapshot.
+
 ## Relatórios das estilistas — pendências do setor 01 e das amostras (07/12/2026)
 
 Os relatórios de Camila, Ketlyn, Joyce e Thamires abrem com as pendências do

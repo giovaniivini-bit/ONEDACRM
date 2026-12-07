@@ -12,7 +12,7 @@ test('agendamento usa POST local autenticado, não segue redirecionamento e vali
     assert.equal(request.init.method,'POST');
     assert.equal(request.init.headers['X-CRM-Admin-Token'],'local-test-only');
     assert.equal(request.init.redirect,'error');
-    assert.equal(result.length,8);
+    assert.equal(result.length,9);
     assert.ok(!JSON.stringify(result).includes('local-test-only'));
 });
 

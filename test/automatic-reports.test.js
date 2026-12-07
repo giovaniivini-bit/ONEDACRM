@@ -11,6 +11,44 @@ const now=new Date('2026-11-05T01:00:00Z'); // 04/11 in São Paulo.
 const main=(code,extra={})=>({NUMERO:'123',CODIGO:code,OP:'01B',SETOR:'ESTILO',PARTE:'FE',FLUXO:'D36',QTDE_PEND:'4',DT_SAIDA:'01/11/2026',FICHA:'03/11/2026',TIPO:'1',...extra});
 const tf=(code,sector,date,extra={})=>main(code,{PARTE:'TF',FLUXO:'D43',OP:sector,DT_SAIDA:date,...extra});
 
+test('Volume Estilo vem primeiro, deduplica produtos e calcula percentuais sobre o total geral',async t=>{
+    const camila='01.14.00.1000', joyce='21.12.00.1000', sem='99.00.00.0001', canceled='01.15.00.1000';
+    const order=(code,of,sector,status='PENDENTE DESENVOLVIMENTO')=>({'Número':of,'Código':code,'Setor':sector,'Produto Status':status});
+    const mainRecords=[
+        order(camila,'123','01'),order(camila,'123','D01'),order(camila,'123','X01'),
+        order(camila,'124','01'),order(camila,'124','D01'),order(camila,'124','X01'),
+        order(sem,'125','01'),order(sem,'125','D01'),order(sem,'125','X01'),
+        order(canceled,'126','01','PEDIDO CANCELADO')
+    ];
+    const records=[
+        main(camila),main(camila,{NUMERO:'124',OP:'01A'}),
+        main(joyce,{OP:'01E',FICHA:'04/11/2026'}),
+        main(joyce,{OP:'02C',FICHA:'04/11/2026'}),
+        main(sem,{NUMERO:'125',OP:'02A'}),
+        main(canceled,{NUMERO:'126',OP:'01A'}),
+        main('01.18.00.1000',{OP:'01F',FICHA:'04/11/2026'}),
+        main('01.15.00.9999',{OP:'01C',QTDE_PEND:'0'})
+    ];
+    const [volume]=buildReports(records,now,{mainRecords});
+    assert.equal(volume.type,'volume-estilo');
+    assert.deepEqual(volume.volume.map(metric=>[metric.key,metric.total]),[
+        ['pedido-cor',2],['pedido-aviamento',2],['pedido-estampa',2],
+        ['amostra-permanencia',1],['amostra-fluxo',2],['amostra-atraso',2]
+    ]);
+    assert.deepEqual(volume.volume[0].rows,[{stylist:'Ketlyn',quantity:0,percent:0},{stylist:'Camila',quantity:1,percent:50},
+        {stylist:'Joyce',quantity:0,percent:0},{stylist:'Thamires',quantity:0,percent:0}]);
+    assert.deepEqual(volume.volume[4].rows[2],{stylist:'Joyce',quantity:1,percent:50});
+    assert.ok(buildReports([],now)[0].volume.every(metric=>metric.total===0&&metric.rows.every(row=>row.percent===0)));
+    const folder=fs.mkdtempSync(path.join(os.tmpdir(),'oneda-volume-estilo-'));
+    const file=path.join(folder,'volume.pdf');
+    t.after(()=>{fs.rmSync(file,{force:true});fs.rmdirSync(folder);});
+    let imageRequests=0;
+    await createPdfRenderer(async()=>{imageRequests++;return null;})({...volume,generatedAt:now.toISOString()},file);
+    assert.equal(imageRequests,0);
+    const pdf=fs.readFileSync(file).toString('latin1');
+    assert.equal((pdf.match(/\/Type \/Page\b/g)||[]).length,1);
+});
+
 test('M00 >5 e M02 >7 usam dias do TF/D43, consolidam tamanhos e preservam variantes',()=>{
     const records=[main('A'),tf('A','M00','29/10/2026'),tf('A','M00','29/10/2026',{TAMANHO:'M'}),
         main('B'),tf('B','M00','30/10/2026'),main('C'),tf('C','M02','27/10/2026'),
@@ -18,7 +56,7 @@ test('M00 >5 e M02 >7 usam dias do TF/D43, consolidam tamanhos e preservam varia
         tf('ZERO','M00','01/01/2026',{QTDE_PEND:'0'}),tf('BAD','M00','31/02/2026'),
         tf('FUTURE','M02','10/11/2026'),tf('OLD','M00','01/01/2026',{TIPO:'3'}),
         tf('WRONG','M00','01/10/2026',{PARTE:'',FLUXO:'D99'})];
-    const [report]=buildReports(records,now);
+    const report=buildReports(records,now).find(report=>report.type==='tingimento');
     assert.equal(referenceDay(now),'2026-11-04');
     assert.deepEqual(report.items.map(p=>p.codigo),['A','A-1','C']);
     assert.match(report.items[0].reason,/M00: 6 dias/);
@@ -31,7 +69,7 @@ test('atraso usa entrega FE, exclui hoje/futuro/inválidas/cancelados sem confun
         main('TODAY',{FICHA:'04/11/2026'}),main('FUTURE',{FICHA:'05/11/2026'}),
         main('INVALID',{FICHA:'31/02/2026'}),main('CANCEL',{OP:'01Z'}),
         main('DONE',{QTDE_PEND:'0'}),main('NOYEAR',{FICHA:'03/11'})];
-    const report=buildReports(records,now)[1];
+    const report=buildReports(records,now).find(report=>report.type==='entregas');
     assert.deepEqual(report.items.map(p=>p.codigo),['LATE','NOYEAR']);
     assert.ok(report.items.every(p=>p.reason.includes('1 dia em atraso')));
     assert.ok(report.warnings);
@@ -48,8 +86,8 @@ test('novos relatórios omitem pedidos cancelados e mantêm outra OF ativa do me
         main(code),tf(code,'M00','10/10/2026'),
         main(code,{NUMERO:'456'}),tf(code,'M00','10/10/2026',{NUMERO:'456'})
     ],now,{mainRecords,colorRecords:[]});
-    assert.deepEqual(reports[0].items.map(item=>item.numero),['456']);
-    assert.deepEqual(reports[1].items.map(item=>item.numero),['456']);
+    assert.deepEqual(reports.find(report=>report.type==='tingimento').items.map(item=>item.numero),['456']);
+    assert.deepEqual(reports.find(report=>report.type==='entregas').items.map(item=>item.numero),['456']);
     const stylist=reports.find(report=>report.stylist==='camila');
     assert.ok(stylist.items.length);
     assert.ok(stylist.items.every(item=>item.orders.length===1 && item.orders[0]==='456'));
@@ -62,8 +100,8 @@ test('cancelar uma OF não transforma uma associação ambígua de complementos 
         {'Número':'0123','Código':code,'Setor':'01','Produto Status':'PENDENTE DESENVOLVIMENTO','Comp1':'Outra OF'}
     ];
     const reports=buildReports([main(code)],now,{mainRecords,colorRecords:[]});
-    assert.equal(reports[1].items[0].numero,'123');
-    assert.deepEqual(reports[1].items[0].complements,[]);
+    assert.equal(reports.find(report=>report.type==='entregas').items[0].numero,'123');
+    assert.deepEqual(reports.find(report=>report.type==='entregas').items[0].complements,[]);
 });
 
 test('histórico remove a ocorrência cancelada e recalcula o card com a OF ativa', () => {
@@ -87,7 +125,7 @@ test('histórico remove a ocorrência cancelada e recalcula o card com a OF ativ
 test('PDF real tem introdução, suporta relatório vazio e pagina cards com fotos maiores',async t=>{
     const dir=fs.mkdtempSync(path.join(os.tmpdir(),'oneda-report-pdf-'));
     t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
-    const report=buildReports([main('A'),tf('A','M00','01/10/2026')],now)[0];
+    const report=buildReports([main('A'),tf('A','M00','01/10/2026')],now).find(report=>report.type==='tingimento');
     const renderer=createPdfRenderer(async()=>null);
     const file=path.join(dir,'test.pdf');
     await renderer({...report,generatedAt:now.toISOString(),items:Array.from({length:9},(_,i)=>({...report.items[0],codigo:`A${i}`}))},file);
@@ -105,30 +143,30 @@ test('histórico persiste após reinício, serializa geração e não publica lo
     const store=createReportStore({directory:dir,renderPdf,now:()=>now});
     const records=[main('A'),tf('A','M00','01/10/2026')];
     await Promise.all([store.generate(records,now.toISOString(),sources),store.generate(records,now.toISOString(),sources)]);
-    assert.equal(store.list().length,16);
+    assert.equal(store.list().length,18);
     const restarted=createReportStore({directory:dir,renderPdf,now:()=>now});
-    const id=restarted.list()[0].id;
+    const id=restarted.list().find(report=>report.type==='entregas').id;
     assert.ok(restarted.read(id).report.items.length);
     assert.equal(restarted.read('../index'),null);
     let count=0;
     const failing=createReportStore({directory:dir,renderPdf:async(_,file)=>{if(++count===2)throw new Error('disk full');fs.writeFileSync(file,'PDF');},now:()=>now});
     await assert.rejects(failing.generate(records,now.toISOString(),sources),/disk full/);
-    assert.equal(restarted.list().length,16);
+    assert.equal(restarted.list().length,18);
     await assert.rejects(store.generate([],now.toISOString()),/Fonte indisponível/);
-    assert.equal(restarted.list().length,16);
+    assert.equal(restarted.list().length,18);
 });
 
 test('erro real de escrita durante carregamento da imagem é rejeitado sem encerrar Node',async t=>{
     const dir=fs.mkdtempSync(path.join(os.tmpdir(),'oneda-report-error-'));
     t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
     const renderer=createPdfRenderer(async()=>{await new Promise(resolve=>setTimeout(resolve,50));return null;});
-    const report=buildReports([main('A'),tf('A','M00','01/10/2026')],now)[0];
+    const report=buildReports([main('A'),tf('A','M00','01/10/2026')],now).find(report=>report.type==='tingimento');
     await assert.rejects(renderer({...report,generatedAt:now.toISOString()},path.join(dir,'missing','test.pdf')),/ENOENT/);
 });
 
 test('separa M00 antes de M02 e ordena cada grupo da data menos atrasada à mais atrasada',()=>{
     const report=buildReports([tf('OLD','M00','01/10/2026'),tf('NEW','M00','29/10/2026'),
-        tf('BOTH','M00','28/10/2026'),tf('BOTH','M02','26/10/2026'),tf('NEW02','M02','27/10/2026')],now)[0];
+        tf('BOTH','M00','28/10/2026'),tf('BOTH','M02','26/10/2026'),tf('NEW02','M02','27/10/2026')],now).find(report=>report.type==='tingimento');
     assert.deepEqual(groupReportItems(report).map(g=>[g.key,g.items.map(p=>p.codigo)]),[
         ['M00',['NEW','BOTH','OLD']],['M02',['NEW02','BOTH']]
     ]);
@@ -137,7 +175,7 @@ test('separa M00 antes de M02 e ordena cada grupo da data menos atrasada à mais
 
 test('agrupa entregas por dia normalizado e ordena da menos atrasada para a mais atrasada',()=>{
     const report=buildReports([main('A',{FICHA:'20/10/2026'}),main('B',{FICHA:'03/11'}),
-        main('C',{FICHA:'3/11/2026'}),main('D',{FICHA:'01/11/2026'})],now)[1];
+        main('C',{FICHA:'3/11/2026'}),main('D',{FICHA:'01/11/2026'})],now).find(report=>report.type==='entregas');
     assert.deepEqual(groupReportItems(report).map(g=>[g.title,g.items.map(p=>p.codigo)]),[
         ['Entrega 03/11/2026',['B','C']],['Entrega 01/11/2026',['D']],['Entrega 20/10/2026',['A']]
     ]);
@@ -155,17 +193,17 @@ test('malotes e cores reproduzem os alertas existentes e não expõem colunas ex
         color('01.C','05/11/2026'),color('01.D','03/11/2026',{RECEBIDO:'03/11/2026'}),
         color('01.E','03/11/2026',{'ENV. CLIENTE':'04/11/2026'}),color('01.F','INVÁLIDA')];
     const reports=buildReports([main('FE')],now,{mainRecords,colorRecords});
-    assert.deepEqual(reports[2].items.map(i=>[i.numero,i.sector]),[['77','88'],['79','83']]);
-    assert.match(reports[2].items[0].reason,/principal no setor 20, malote no setor 88/);
+    assert.deepEqual(reports.find(report=>report.type==='malotes').items.map(i=>[i.numero,i.sector]),[['77','88'],['79','83']]);
+    assert.match(reports.find(report=>report.type==='malotes').items[0].reason,/principal no setor 20, malote no setor 88/);
     const expected=engine.buildForecastAlerts(colorRecords,'colors',now);
-    assert.deepEqual(reports[3].items.map(i=>i.reason).sort(),expected.map(a=>a.message).sort());
-    assert.deepEqual(reports[3].items.map(i=>i.codigo),['01.A','01.B','01.B']);
-    assert.ok(reports[3].items.every(i=>i.detailLabel==='Previsão da cor'));
+    assert.deepEqual(reports.find(report=>report.type==='cores').items.map(i=>i.reason).sort(),expected.map(a=>a.message).sort());
+    assert.deepEqual(reports.find(report=>report.type==='cores').items.map(i=>i.codigo),['01.A','01.B','01.B']);
+    assert.ok(reports.find(report=>report.type==='cores').items.every(i=>i.detailLabel==='Previsão da cor'));
     assert.ok(!JSON.stringify(reports).includes('Tamanho'));
 });
 
 test('paginação mantém título junto dos cards, oito por folha e meia área útil entre datas',()=>{
-    const report=buildReports(Array.from({length:21},(_,i)=>main(`P${i}`,{FICHA:`${3-Math.floor(i/7)}/11/2026`})),now)[1];
+    const report=buildReports(Array.from({length:21},(_,i)=>main(`P${i}`,{FICHA:`${3-Math.floor(i/7)}/11/2026`})),now).find(report=>report.type==='entregas');
     const pages=planReportPages(report);
     assert.ok(pages.every(p=>p.cards.length>0&&p.cards.length<=8));
     assert.equal(pages.flatMap(p=>p.cards).length,21);
@@ -190,11 +228,15 @@ test('novos tipos persistem e são acessíveis por ID; falha de qualquer fonte p
     t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
     const store=createReportStore({directory:dir,renderPdf:async(_,file)=>fs.writeFileSync(file,'PDF'),now:()=>now});
     const metas=await store.generate([main('A')],now.toISOString(),{...sources,mainTimestamp:'MAIN',colorTimestamp:'COLORS'});
-    assert.deepEqual(metas.map(m=>m.type),['tingimento','entregas','malotes','cores','estilista-camila','estilista-ketlyn','estilista-joyce','estilista-thamires']);
-    assert.equal(store.read(metas[2].id).report.sourceTimestamp,'MAIN');
-    assert.equal(store.read(metas[3].id).report.sourceTimestamp,'COLORS');
+    assert.deepEqual(metas.map(m=>m.type),['volume-estilo','tingimento','entregas','malotes','cores','estilista-camila','estilista-ketlyn','estilista-joyce','estilista-thamires']);
+    const volume=store.read(metas[0].id).report;
+    assert.equal(metas[0].count,6);
+    assert.equal(volume.volume.length,6);
+    assert.equal(volume.sourceTimestamps.pedido,'MAIN');
+    assert.equal(store.read(metas[3].id).report.sourceTimestamp,'MAIN');
+    assert.equal(store.read(metas[4].id).report.sourceTimestamp,'COLORS');
     await assert.rejects(store.generate([main('A')],now.toISOString()),/Fontes de malotes e cores/);
-    assert.equal(store.list().length,8);
+    assert.equal(store.list().length,9);
 });
 
 test('malotes preservam fotos proporcionais e separam setores sem cortar cards',()=>{
@@ -219,14 +261,14 @@ test('exclusão remove apenas o PDF e snapshot escolhidos e serializa com geraç
     const metas=await store.generate([main('A')],now.toISOString(),sources);
     const [next,removed]=await Promise.all([store.generate([main('B')],now.toISOString(),sources),store.remove(metas[0].id)]);
     assert.equal(removed,true);
-    assert.equal(store.list().length,15);
+    assert.equal(store.list().length,17);
     assert.equal(store.read(metas[0].id),null);
     for(const extension of ['pdf','json'])assert.equal(fs.existsSync(path.join(dir,`${metas[0].id}.${extension}`)),false);
     assert.ok(store.read(next[0].id));
     assert.ok(store.read(metas[1].id));
     assert.equal(await store.remove(metas[0].id),false);
     assert.equal(await store.remove('../index'),false);
-    assert.equal(store.list().length,15);
+    assert.equal(store.list().length,17);
 });
 
 test('falha parcial de exclusão fica persistida para tentar novamente após reinício',async t=>{
@@ -249,7 +291,7 @@ test('falha parcial de exclusão fica persistida para tentar novamente após rei
     assert.equal(fs.existsSync(path.join(dir,`${meta.id}.pdf`)),false);
     assert.equal(fs.existsSync(path.join(dir,`${meta.id}.json`)),true);
     assert.equal(await restarted.remove(meta.id),true);
-    assert.equal(restarted.list().length,7);
+    assert.equal(restarted.list().length,8);
     assert.equal(fs.existsSync(path.join(dir,`${meta.id}.json`)),false);
 });
 
@@ -258,7 +300,7 @@ test('exclusão em lote valida toda a seleção e preserva relatórios fora dela
     const store=createReportStore({directory:dir,renderPdf:async(_,file)=>fs.writeFileSync(file,'PDF'),now:()=>now});
     const batch=await store.generate([main('A')],now.toISOString(),sources);
     await assert.rejects(store.removeMany([batch[0].id,'../index']),/lista válida/);
-    assert.equal(store.list().length,8);
+    assert.equal(store.list().length,9);
     const [next,result]=await Promise.all([store.generate([main('B')],now.toISOString(),sources),store.removeMany([batch[0].id,batch[1].id,batch[0].id])]);
     assert.equal(result.deletedIds.length,2);assert.equal(result.failedIds.length,0);
     assert.ok(store.read(next[0].id));assert.ok(store.read(batch[2].id));
@@ -277,7 +319,7 @@ test('lote com falha parcial exclui demais PDFs e mantém apenas os itens penden
     }finally{fs.unlinkSync=original;}
     const restarted=createReportStore(options);assert.equal(restarted.list().find(meta=>meta.id===batch[0].id).deletionPending,true);
     assert.equal(restarted.read(batch[0].id),null);assert.equal(restarted.read(batch[1].id),null);
-    assert.deepEqual((await restarted.removeMany([batch[0].id])).deletedIds,[batch[0].id]);assert.equal(restarted.list().length,6);
+    assert.deepEqual((await restarted.removeMany([batch[0].id])).deletedIds,[batch[0].id]);assert.equal(restarted.list().length,7);
 });
 
 test('agendamento gera um lote por horário e persiste a deduplicação mesmo após excluir todos e reiniciar',async t=>{
@@ -286,14 +328,14 @@ test('agendamento gera um lote por horário e persiste a deduplicação mesmo ap
     const options={directory:dir,renderPdf:async(_,file)=>fs.writeFileSync(file,'PDF'),now:()=>clock};
     const load=async()=>{loads++;return{records:[main('A')],sourceTimestamp:now.toISOString(),sources};};
     const store=createReportStore(options);const results=await Promise.all([store.generateScheduled(load),store.generateScheduled(load)]);
-    assert.equal(loads,1);assert.equal(results[0].generatedReports.length,8);assert.equal(results[1].skipped,true);
+    assert.equal(loads,1);assert.equal(results[0].generatedReports.length,9);assert.equal(results[1].skipped,true);
     assert.equal(store.list()[0].generatedAt,'2026-11-06T10:00:00.000Z');
     // Recover a crash between publishing the index and completing the ledger.
     fs.writeFileSync(path.join(dir,'schedule-runs.json'),JSON.stringify({'2026-11-06T07:00':{state:'started'}}));
     assert.equal((await createReportStore(options).generateScheduled(load)).skipped,true);
     await store.removeMany(store.list().map(meta=>meta.id));assert.equal(store.list().length,0);
     const restarted=createReportStore(options);assert.equal((await restarted.generateScheduled(load)).skipped,true);assert.equal(loads,1);
-    clock=new Date('2026-11-06T16:30:00Z');assert.equal((await restarted.generateScheduled(load)).generatedReports.length,8);assert.equal(loads,2);
+    clock=new Date('2026-11-06T16:30:00Z');assert.equal((await restarted.generateScheduled(load)).generatedReports.length,9);assert.equal(loads,2);
     clock=new Date('2026-11-06T16:31:00Z');await assert.rejects(restarted.generateScheduled(load),/somente às/);assert.equal(loads,2);
 });
 
@@ -305,8 +347,8 @@ test('falha de fonte preserva histórico; fila que perde o horário não gera de
     const load=async()=>({records:[main('A')],sourceTimestamp:now.toISOString(),sources});
     // A generation admitted on time may finish later; another queued run must not start late.
     const admitted=store.generateScheduled(load),late=store.generateScheduled(()=>assert.fail('Não buscar fonte após o horário'));
-    assert.equal((await admitted).generatedReports.length,8);await assert.rejects(late,/somente às/);
-    assert.equal(store.list().length,8);fail=false;
+    assert.equal((await admitted).generatedReports.length,9);await assert.rejects(late,/somente às/);
+    assert.equal(store.list().length,9);fail=false;
 });
 
 test('cabeçalho compacto permite oito cards do mesmo tema já na primeira folha',()=>{

@@ -4,9 +4,9 @@ const crypto = require('node:crypto');
 const prog = require('./prog-feira');
 const alerts = require('./alerts-engine');
 const {buildCanceledOrderIndex} = require('./raio-x');
-const {buildD36Index,buildComplementIndex,STYLIST_IDS,normalizeOrderReportRecords,buildStylistReports} = require('./stylist-reports');
+const {buildD36Index,buildComplementIndex,STYLIST_IDS,VOLUME_STYLE_TYPE,normalizeOrderReportRecords,buildStyleReports} = require('./stylist-reports');
 const {requireReportSlot}=require('./report-schedule');
-const REPORT_TYPES=new Set(['tingimento','entregas','malotes','cores',...STYLIST_IDS.map(id=>`estilista-${id}`)]);
+const REPORT_TYPES=new Set([VOLUME_STYLE_TYPE,'tingimento','entregas','malotes','cores',...STYLIST_IDS.map(id=>`estilista-${id}`)]);
 
 function referenceDay(now) {
     return new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(now);
@@ -85,12 +85,14 @@ function buildReports(records, now = new Date(), sources = {}) {
         .map(a => ({...item({codigo:a.codigo,delivery:a.forecastLabel,sector:'D01',sectorLabel:'Cores'},a.message),
             notes:a.observation, responsible:a.cliente, forecast:a.forecast, detailLabel:'Previsão da cor' }))
         .sort((a,b) => b.forecast.localeCompare(a.forecast) || byProduct(a,b));
+    const {volumeReport,stylistReports}=buildStyleReports(orderRecords,products,reference,day,{...sources,d36Records:sourceRows});
     return [
+        volumeReport,
         { type:'tingimento', grouping:'sector', title:'Permanência em M00 e M02', description:'M00 acima de 5 dias, depois M02 acima de 7 dias. Em cada setor, da movimentação menos atrasada para a mais atrasada no fluxo TF/D43. Um produto pendente nos dois setores aparece nos dois grupos.', warnings: missingMovement ? `${missingMovement} linhas sem data válida de movimentação não foram classificadas.` : '', items:aging },
         { type:'entregas', grouping:'delivery', title:'Prog Feira - entregas em atraso', description:'Produtos ativos com entrega anterior ao dia de referência, agrupados da data menos atrasada para a mais atrasada. Hoje não é atraso. Datas sem ano seguem a regra do Prog Feira.', warnings: missingDelivery ? `${missingDelivery} produtos sem entrega válida não foram classificados.` : '', items:late },
         { type:'malotes', grouping:'malote-halves', title:'Malotes pendentes', description:'Pedidos com malote nos setores 88/83 e parte principal em 20/26. Setor 88 na metade superior e setor 83 na inferior de cada folha.', warnings:'', items:malotes },
         { type:'cores', title:'Cores - previsões para hoje e em atraso', description:'Mesma regra do alerta de cores: previsão para hoje ou vencida, sem data de recebimento nem envio ao cliente. Cada card representa uma pendência de cor.', warnings:'', items:cores },
-        ...buildStylistReports(orderRecords,products,reference,day,{...sources,d36Records:sourceRows})
+        ...stylistReports
     ].map(report => ({ ...report, referenceDay:day }));
 }
 
@@ -141,12 +143,12 @@ function createReportStore({ directory, renderPdf, now = () => new Date() }) {
             const reportTimestamp=report.type==='malotes'?sources.mainTimestamp:report.type==='cores'?sources.colorTimestamp:sourceTimestamp;
             const snapshot={...report,id,generatedAt:generatedAt.toISOString(),sourceTimestamp:reportTimestamp||sourceTimestamp};
             if(slot)snapshot.scheduleKey=slot.key;
-            if(report.stylist)snapshot.sourceTimestamps={pedido:sources.mainTimestamp||sourceTimestamp,amostra:sourceTimestamp,cores:sources.colorTimestamp||sourceTimestamp,aviamentos:sources.trimTimestamp||sourceTimestamp};
+            if(report.stylist || report.volume)snapshot.sourceTimestamps={pedido:sources.mainTimestamp||sourceTimestamp,amostra:sourceTimestamp,cores:sources.colorTimestamp||sourceTimestamp,aviamentos:sources.trimTimestamp||sourceTimestamp};
             const pdf=path.join(directory,`${id}.pdf`);
             await renderPdf(snapshot,`${pdf}.tmp`);
             fs.renameSync(`${pdf}.tmp`,pdf);
             atomic(path.join(directory,`${id}.json`),snapshot);
-            metas.push({id,type:report.type,title:report.title,referenceDay:report.referenceDay,generatedAt:snapshot.generatedAt,sourceTimestamp:snapshot.sourceTimestamp,count:report.items.length,countLabel:report.countLabel,uniqueProducts:report.uniqueProducts,warnings:report.warnings,...(slot?{scheduleKey:slot.key}:{})});
+            metas.push({id,type:report.type,title:report.title,referenceDay:report.referenceDay,generatedAt:snapshot.generatedAt,sourceTimestamp:snapshot.sourceTimestamp,count:report.volume?.length ?? report.items.length,countLabel:report.countLabel,uniqueProducts:report.uniqueProducts,warnings:report.warnings,...(slot?{scheduleKey:slot.key}:{})});
         }
         atomic(indexPath,[...metas,...readIndex()]);
         return metas;

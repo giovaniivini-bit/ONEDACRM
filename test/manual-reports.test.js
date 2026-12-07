@@ -24,18 +24,18 @@ test('manual gera fora do horário, compartilha pedidos simultâneos e permite n
     gate.resolve();
     const result = await first;
     assert.equal(loads, 1);
-    assert.equal(result.generatedReports.length, 8);
-    assert.equal(store.list().length, 8);
+    assert.equal(result.generatedReports.length, 9);
+    assert.equal(store.list().length, 9);
     assert.equal(fs.existsSync(path.join(directory, 'schedule-runs.json')), false);
     assert.ok(store.list().every(meta => !meta.scheduleKey));
-    assert.equal((await store.generateOnDemand(async () => payload())).generatedReports.length, 8);
-    assert.equal(store.list().length, 16);
+    assert.equal((await store.generateOnDemand(async () => payload())).generatedReports.length, 9);
+    assert.equal(store.list().length, 18);
     // Manual batches at the scheduled minute must not consume its ledger entry.
     clock = new Date('2026-11-07T16:30:00Z');
     const [manual, scheduled] = await Promise.all([store.generateOnDemand(async () => payload()), store.generateScheduled(async () => payload())]);
-    assert.equal(manual.generatedReports.length, 8);
-    assert.equal(scheduled.generatedReports.length, 8);
-    assert.equal(store.list().length, 32);
+    assert.equal(manual.generatedReports.length, 9);
+    assert.equal(scheduled.generatedReports.length, 9);
+    assert.equal(store.list().length, 36);
     assert.equal((await store.generateScheduled(() => assert.fail('Horário já concluído'))).skipped, true);
 });
 
@@ -56,7 +56,7 @@ test('falha manual de fonte ou PDF conserva o histórico e libera uma nova tenta
     assert.equal(fs.readFileSync(path.join(directory, 'index.json'), 'utf8'), before);
     fail = false;
     await store.generateOnDemand(async () => payload());
-    assert.equal(store.list().length, 16);
+    assert.equal(store.list().length, 18);
 });
 
 function setup(adminFetch, fetch) {

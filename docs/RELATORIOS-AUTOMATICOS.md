@@ -1,5 +1,18 @@
 # Relatórios automáticos
 
+## Volume Estilo (07/12/2026)
+
+O botão Gerar relatórios cria o Volume Estilo primeiro, seguido dos oito
+relatórios detalhados. Os seis indicadores contam códigos completos distintos
+por tema. Cada quadro mostra o total geral, a quantidade e o percentual de
+Ketlyn, Camila, Joyce e Thamires. O total inclui produtos sem estilista
+atribuída. Quando o total é zero, os percentuais exibem 0%.
+
+As pendências de cor, aviamento e estampa e as amostras iniciais e em atraso
+usam os mesmos critérios dos relatórios por estilista. O indicador do fluxo
+de 02A a 02C inclui 02A, 02E, 02M, 02B, 01C, 01E, 1E2 e 02C, com saldo
+pendente no fluxo principal da Prog Feira. Tela e PDF usam o mesmo snapshot.
+
 A geração de novas versões é sob demanda, pelo botão Gerar relatórios.
 O histórico mantém os PDFs e snapshots já salvos. Na tela, clicar na foto
 do produto abre o visualizador de imagens do CRM. O histórico em tela
@@ -11,7 +24,7 @@ Não há envio externo nesta fase.
 1. Regras e testes: M00 >5, M02 >7 dias na própria parte TF/D43; entrega anterior
    ao dia de referência de São Paulo, com os critérios atuais do Prog Feira;
    malotes e cores com as mesmas funções de domínio usadas pelos alertas.
-2. PDFs persistidos e índice atômico: cada geração guarda oito versões novas,
+2. PDFs persistidos e índice atômico: cada geração guarda nove versões novas,
    sem apagar versões anteriores; falha não publica relatório parcial.
 3. Tela de histórico com descrição, data da fonte, cards e PDF já pronto para abrir.
 4. Validar regras nas fronteiras, reinício/falha da fonte, rotas e PDF renderizado;
@@ -46,7 +59,7 @@ Os PDFs incorporaram as fotos e foram renderizados para conferência visual.
 ## Geração sob demanda — 07/11/2026
 
 O botão Gerar relatórios solicita login administrativo quando necessário e gera
-os oito tipos com as quatro fontes atualizadas, acrescentando novas versões ao
+os nove tipos com as quatro fontes atualizadas, acrescentando novas versões ao
 histórico. Não exige esperar os horários automáticos. Atualizar lista somente
 consulta o histórico. Durante a geração, o botão informa Gerando relatórios e
 bloqueia novos cliques/exclusões nessa tela; ao terminar, a lista é recarregada.

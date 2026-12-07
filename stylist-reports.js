@@ -66,6 +66,20 @@ function buildD36Index(records, reference=new Date(), isCanceledOrder) {
 }
 
 const STYLIST_IDS = ['camila','ketlyn','joyce','thamires'];
+const VOLUME_STYLE_TYPE = 'volume-estilo';
+const VOLUME_STYLIST_IDS = ['ketlyn','camila','joyce','thamires'];
+const VOLUME_METRICS = [
+    ['pedido-cor','Cores pendentes'],
+    ['pedido-aviamento','Aviamentos pendentes'],
+    ['pedido-estampa','Estampas pendentes'],
+    ['amostra-permanencia','Amostras · Estilo (01A, 01B e 1B2)'],
+    ['amostra-fluxo','Amostras · Fluxo de 02A a 02C'],
+    ['amostra-atraso','Amostras · Estilo em atraso']
+];
+const SAMPLE_PROGRESS_SECTORS = new Set(prog.FLOW.slice(
+    prog.FLOW.findIndex(sector=>sector.code==='02A'),
+    prog.FLOW.findIndex(sector=>sector.code==='02C')+1
+).map(sector=>sector.code));
 const SAMPLE_PENDING_SECTORS = new Set(['01A','01B','1B2']);
 const SECTIONS = [
     {key:'pedido-setor-01',theme:'PEDIDO',title:'PENDÊNCIAS NO SETOR 01'},
@@ -109,7 +123,7 @@ function normalizeOrderReportRecords(records) {
     return [...groups.values()];
 }
 
-function buildStylistReports(orderRecords, sampleProducts, reference, day, sources={}) {
+function buildStyleReports(orderRecords, sampleProducts, reference, day, sources={}) {
     const canceled = raioX.buildCanceledOrderIndex(orderRecords);
     const complements=buildComplementIndex(orderRecords,canceled);
     const d36=buildD36Index(sources.d36Records,reference,canceled);
@@ -132,7 +146,8 @@ function buildStylistReports(orderRecords, sampleProducts, reference, day, sourc
             name:[item.name,item.description].filter(Boolean).join(' / ')}));
     });
     const byProduct=(a,b)=>a.codigo.localeCompare(b.codigo,'pt-BR')||a.numero.localeCompare(b.numero);
-    return STYLIST_IDS.map(id=>{
+    const countsByStylist=new Map();
+    const reports=[...STYLIST_IDS,'none'].map(id=>{
         const items=[];
         let invalidDeliveries=0;
         const add=(key,p,reason,extra={})=>items.push({
@@ -150,7 +165,8 @@ function buildStylistReports(orderRecords, sampleProducts, reference, day, sourc
             if(p.setoresAviamento.includes('X01'))add('pedido-aviamento',p,'Pendência de aviamento - setor X01',extra);
             if(p.setoresCor.includes('D01'))add('pedido-cor',p,'Pendência de cor - setor D01',extra);
         }
-        for(const p of stylists.filter(activeSamples,id)) {
+        const samples=stylists.filter(activeSamples,id);
+        for(const p of samples) {
             const key=prog.deliveryKey(p,reference);
             const extra={parts:['FE'],theme:'AMOSTRA',customerProgram:p.customerProgram,daysInSector:p.daysInSector,movementDate:p.movementDate,quantity:p.quantity};
             if(key && key<day)add('amostra-atraso',p,`Entrega ${key.split('-').reverse().join('/')} em atraso`,{...extra,sortDate:key});
@@ -164,6 +180,12 @@ function buildStylistReports(orderRecords, sampleProducts, reference, day, sourc
                 `Pendente ${pendingSectors.length===1?'no setor':'nos setores'} ${pendingSectors.join(' / ')}`,extra);
         }
         const consolidated=consolidateStylistItems(items);
+        const counts=new Map();
+        for(const item of consolidated)counts.set(item.groupKey,(counts.get(item.groupKey) || 0)+1);
+        counts.set('amostra-fluxo',new Set(samples
+            .filter(p=>(p.mainSectors || [p.sector]).some(sector=>SAMPLE_PROGRESS_SECTORS.has(sector)))
+            .map(p=>p.codigo.trim().toUpperCase())).size);
+        countsByStylist.set(id,counts);
         const order=new Map(SECTIONS.map((s,i)=>[s.key,i]));
         consolidated.sort((a,b)=>order.get(a.groupKey)-order.get(b.groupKey)||(a.groupKey==='amostra-atraso'?b.sortDate.localeCompare(a.sortDate):0)||byProduct(a,b));
         return {type:`estilista-${id}`,stylist:id,title:`${stylists.label(id)} - Pendências de pedidos e amostras`,
@@ -172,6 +194,20 @@ function buildStylistReports(orderRecords, sampleProducts, reference, day, sourc
             warnings:invalidDeliveries?`${invalidDeliveries} entregas inválidas incluídas em sem data válida.`:'',
             uniqueProducts:new Set(consolidated.map(p=>p.codigo.trim().toUpperCase())).size,items:consolidated};
     });
+    const count=(id,key)=>countsByStylist.get(id).get(key) || 0;
+    const volume=VOLUME_METRICS.map(([key,title])=>{
+        const total=[...countsByStylist.keys()].reduce((sum,id)=>sum+count(id,key),0);
+        const rows=VOLUME_STYLIST_IDS.map(id=>{
+            const quantity=count(id,key);
+            return {stylist:stylists.label(id),quantity,percent:total?Math.round(quantity*100/total):0};
+        });
+        return {key,title,total,rows};
+    });
+    return {
+        volumeReport:{type:VOLUME_STYLE_TYPE,title:'Volume Estilo',items:[],volume,countLabel:'indicadores',
+            description:'Produtos únicos por indicador. O total inclui produtos sem estilista atribuída.',warnings:''},
+        stylistReports:reports.filter(report=>report.stylist!=='none')
+    };
 }
 
-module.exports={buildD36Index,buildComplementIndex,STYLIST_IDS,SECTIONS,normalizeOrderReportRecords,buildStylistReports,consolidateStylistItems};
+module.exports={buildD36Index,buildComplementIndex,STYLIST_IDS,VOLUME_STYLE_TYPE,SECTIONS,normalizeOrderReportRecords,buildStyleReports,consolidateStylistItems};
