@@ -4225,14 +4225,10 @@
             return `
                 ${grouped ? `<span class="s13-card-op-badge">OF ${escapeHtml(p.op)}</span>` : ''}
                 ${grouped && p.descricao && p.descricao !== productDescription ? `<div class="s13-card-description">${escapeHtml(p.descricao)}</div>` : ''}
-                <div class="rx-sector-counts">${p.setorDias.map(s => `<span class="badge badge-cyan">${escapeHtml(sectorLabel(s.setor))} • ${s.dias} dias</span>`).join('')}</div>
-                <div class="rx-status"><small>Status de estilo</small>${p.estilo.length ? p.estilo.map(status => renderSetor01StyleBadge({ statusEstilo: status })).join('') : renderSetor01StyleBadge({})}</div>
-                <div class="rx-status"><small>Status de modelagem</small>${p.modelagem.map(s => renderStatusModelagemBadge(s)).join('')}</div>
-                ${grouped ? `${pendingSectors}${malote}<details class="rx-order-details"><summary>Mais informações da OF</summary><div>${details}${extras}</div></details>` : `${details}${pendingSectors}${extras}${malote}`}
-                <button type="button" class="s13-btn-action primary" data-rx-op="${escapeHtml(p.op)}">${grouped ? `Detalhes da OF ${escapeHtml(p.op)}` : 'Detalhes da OP'}</button>`;
+                ${grouped ? `${pendingSectors}${malote}<details class="rx-order-details"><summary>Mais informações da OF</summary><div>${details}${extras}</div></details>` : `${details}${pendingSectors}${extras}${malote}`}`;
         };
         container.innerHTML = `<section id="raioXView">
-            <div class="module-view-header"><h2>Raio X</h2><p class="module-view-description">Uma foto por produto • Setores e pendências por OF</p></div>
+            <div class="module-view-header"><h2>Raio X</h2><p class="module-view-description">Uma foto por produto • Setores e status reunidos no card</p></div>
             <div class="table-card rx-sector-summary"><h3>Produtos por setor</h3><p>Selecione um ou mais setores. Passe o mouse para ver o nome completo.</p><div class="rx-sector-selector" role="group" aria-label="Selecionar setores do Raio X"><div class="rx-sector-row"><button type="button" class="rx-sector-toggle ${f.sectors.length ? '' : 'selected'}" data-rx-sector="all" aria-pressed="${!f.sectors.length}"><strong>Todos</strong><span class="rx-sector-name"></span><span class="rx-sector-quantity">${sectorCandidates.length}</span></button></div>${[['01', '02', '03', '04', '05G'], ['05', '06', '12', '13', '26', '20', '31', '106'], ['43', 'CM1']].map(row => `<div class="rx-sector-row">${row.map(s => {
                 const count = sectorCandidates.filter(orders => orders.some(p => p.sectors.includes(s))).length;
                 const title = `${sectorLabel(s)}: ${count} produtos`;
@@ -4271,6 +4267,7 @@
                 ${cards.length ? cards.map((orders, index) => {
                     const p = orders[0];
                     const grouped = orders.length > 1;
+                    const summary = api.summarizeCard(orders, f, helpers);
                     const img = getProductImage(p.codigo);
                     return `<article class="s13-photo-card rx-card">
                         <div class="s13-photo-wrapper">
@@ -4279,6 +4276,9 @@
                         <div class="s13-card-body">
                             <div class="s13-card-code-row"><strong class="s13-card-code">${escapeHtml(p.codigo)}</strong><span class="s13-card-op-badge">${grouped ? `${orders.length} OFs` : `OF ${escapeHtml(p.op)}`}</span></div>
                             <div class="s13-card-description">${escapeHtml(p.descricao || 'Produto')}</div>
+                            <div class="rx-sector-counts">${summary.sectors.map(({ setor, dias }) => `<span class="badge badge-cyan">${escapeHtml(sectorLabel(setor))} • ${dias} dias</span>`).join('')}</div>
+                            <div class="rx-status"><small>Status de estilo</small>${renderSetor01StyleBadge({ statusEstilo: summary.style })}</div>
+                            <div class="rx-status"><small>Status de modelagem</small>${summary.model ? renderStatusModelagemBadge(summary.model) : '<span class="badge">Não informado</span>'}</div>
                             ${grouped ? orders.map(order => `<section class="rx-order">${renderOrder(order, true, p.descricao)}</section>`).join('') : renderOrder(p, false)}
                         </div>
                     </article>`;
@@ -4331,7 +4331,6 @@
             renderActiveView();
             container.querySelector(`[data-rx-sector="${sector}"]`)?.focus({ preventScroll: true });
         }));
-        container.querySelectorAll('[data-rx-op]').forEach(el => el.addEventListener('click', () => window.crmOpenOpModal(el.dataset.rxOp)));
         container.querySelectorAll('[data-rx-image]').forEach(el => el.addEventListener('click', () => {
             const orders = cards[Number(el.dataset.rxImage)];
             const p = orders[0];
@@ -4363,7 +4362,7 @@
             grid.className = 'rx-print-grid';
             cards.slice(offset, offset + 8).forEach(card => {
                 const copy = card.cloneNode(true);
-                copy.querySelectorAll('.s13-photo-overlay, .s13-btn-action').forEach(el => el.remove());
+                copy.querySelector('.s13-photo-overlay')?.remove();
                 copy.querySelectorAll('.rx-order-details').forEach(detail => { detail.open = true; });
                 copy.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
                 copy.querySelectorAll('img').forEach(img => {

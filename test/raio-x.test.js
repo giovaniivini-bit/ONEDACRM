@@ -61,6 +61,21 @@ test('agrupa OFs elegíveis pelo código completo e preserva as pendências de c
     assert.deepEqual(cards({ sectors: ['05G'], malote: 'pending' }), []);
 });
 
+test('resumo do card reúne os setores sem repetir e mostra um status de cada tipo', () => {
+    const orders = rx.build([
+        row('05G', { diasParado: 4 }),
+        row('06', { op: '456', diasParado: 11, statusModelagem: 'Ag feira', statusEstilo: 'PENDENTE DESENVOLVIMENTO' }),
+        row('05G', { op: '456', diasParado: 8, statusModelagem: 'Ag feira', statusEstilo: 'PENDENTE DESENVOLVIMENTO' })
+    ]);
+    const summary = rx.summarizeCard(orders, { ...defaults, model: [] }, helpers);
+    assert.deepEqual(summary.sectors, [{ setor: '05G', dias: 8 }, { setor: '06', dias: 11 }]);
+    assert.equal(summary.style, 'LIBERADO PARA PRODUÇÃO');
+    assert.equal(summary.model, 'Lib corte');
+    const filteredSummary = rx.summarizeCard(orders, { ...defaults, style: 'pendentes', model: ['Ag feira'] }, helpers);
+    assert.equal(filteredSummary.style, 'PENDENTE DESENVOLVIMENTO');
+    assert.equal(filteredSummary.model, 'Ag feira');
+});
+
 test('inclui todos os setores solicitados e normaliza setores numéricos', () => {
     const products = rx.build([...rx.SECTORS.map(s => row(s)), row('1'), row('088', { partes: ['D7'] }), row('83', { parte: 'D3' })]);
     assert.equal(products.length, 1);

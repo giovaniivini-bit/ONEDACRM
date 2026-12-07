@@ -1,5 +1,13 @@
 # Raio X
 
+## Raio X — resumo do card (07/12/2026)
+
+Os setores aparecem juntos abaixo da referência, com a maior permanência quando
+um setor se repete entre OFs. O card mostra um status de estilo e um de modelagem.
+Quando há divergência, o resumo prioriza o status que corresponde ao filtro e
+usa o primeiro disponível na ordem do card sem filtro. Informações complementares
+continuam disponíveis por OF. O botão de detalhes foi removido da tela e do PDF.
+
 ## Raio X — seleção múltipla de status de modelagem (02/12/2026)
 
 O filtro Status de modelagem usa caixas de seleção. Um card aparece quando tem
@@ -20,9 +28,8 @@ logo após Pend. Setor 01.
 
 Cada card corresponde a um código completo, incluído o sufixo, com uma única
 foto para todas as OFs que passaram pelos filtros. Setores 01, 02, 03, 04, 05G,
-43, CM1, 05, 06, 12, 13, 20, 26, 31 e 106, dias, status e pendências aparecem por
-OF. O botão de detalhes abre a OF correspondente. Setores secundários não criam
-cards por si só. OFs canceladas ficam fora da tela e dos totais.
+43, CM1, 05, 06, 12, 13, 20, 26, 31 e 106 aparecem no topo do card. Pendências
+secundárias continuam vinculadas à OF. OFs canceladas ficam fora da tela e dos totais.
 
 Cor D01 e aviamento X01 são cruzados pela mesma OF e código completo.
 Filtros Com cor e Com aviamento são inclusivos: o produto que tem ambas aparece
@@ -30,12 +37,10 @@ nos dois. Cor e aviamento exige as duas; Sem cor e aviamento exige nenhuma.
 A regra exclusiva de Só cor/Só aviamento do Setor01 permanece inalterada.
 Malotes: parte D7 em 83/88, confirmada pelo usuário a partir da base atual.
 Os status de estilo reutilizam os grupos do Setor 01; status desconhecidos ficam
-em Todos. Quando há status distintos por setor, todos são apresentados e o filtro
-aceita qualquer um dos status exibidos. Modelagem oferece valores dinâmicos.
+em Todos. Os filtros aceitam qualquer status registrado nos setores da OF. Modelagem oferece valores dinâmicos.
 
 Quantidade por OF: maior quantidade consolidada entre setores, sem somar
-novamente o mesmo produto por estar em várias etapas. O card explicita esse critério. Cada setor mantém
-seus próprios dias de permanência. A contagem por setor pode somar mais que o total
+novamente o mesmo produto por estar em várias etapas. O card explicita esse critério. A contagem por setor pode somar mais que o total
 de cards, porque o produto pode estar em vários setores.
 
 Filtros combináveis: setor, cliente, cor/aviamento, estilo, modelagem, malotes e busca.

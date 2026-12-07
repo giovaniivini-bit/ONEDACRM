@@ -149,6 +149,22 @@
         return [...groups.values()];
     }
 
+    function summarizeCard(orders, filters, helpers) {
+        const daysBySector = new Map();
+        for (const order of orders) {
+            for (const { setor, dias } of order.setorDias) {
+                daysBySector.set(setor, Math.max(daysBySector.get(setor) ?? 0, dias));
+            }
+        }
+        const styles = orders.flatMap(order => order.estilo);
+        const models = orders.flatMap(order => order.modelagem);
+        return {
+            sectors: SECTORS.filter(setor => daysBySector.has(setor)).map(setor => ({ setor, dias: daysBySector.get(setor) })),
+            style: styles.find(value => helpers.styleStatusGroup(value) === filters.style) || styles[0],
+            model: models.find(value => filters.model.includes(value)) || models[0]
+        };
+    }
+
     function sectorNames(records) {
         const names = {};
         for (const row of records || []) {
@@ -161,5 +177,5 @@
         return Object.fromEntries(Object.entries(names).map(([code, values]) => [code, [...values].sort().join(' / ')]));
     }
 
-    return { SECTORS, build, filter, groupByProduct, sectorNames, buildSheetDetailsIndex, enrichWithSheets, isCanceledStyle, getSheetStyleStatus, buildCanceledOrderIndex };
+    return { SECTORS, build, filter, groupByProduct, summarizeCard, sectorNames, buildSheetDetailsIndex, enrichWithSheets, isCanceledStyle, getSheetStyleStatus, buildCanceledOrderIndex };
 }));

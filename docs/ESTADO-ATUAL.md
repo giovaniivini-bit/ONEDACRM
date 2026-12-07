@@ -1,5 +1,13 @@
 # Estado atual — Oneda CRM
 
+## Raio X — resumo do card (07/12/2026)
+
+Os setores aparecem juntos abaixo da referência, com a maior permanência quando
+um setor se repete entre OFs. O card mostra um status de estilo e um de modelagem.
+Quando há divergência, o resumo prioriza o status que corresponde ao filtro e
+usa o primeiro disponível na ordem do card sem filtro. Informações complementares
+continuam disponíveis por OF. O botão de detalhes foi removido da tela e do PDF.
+
 ## Raio X — uma foto por produto (07/12/2026)
 
 O Raio X agrupa por código completo as OFs que atendem aos filtros. Cada produto
