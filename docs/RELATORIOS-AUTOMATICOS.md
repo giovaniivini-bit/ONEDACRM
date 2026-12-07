@@ -7,6 +7,7 @@ relatórios detalhados. Os seis indicadores contam códigos completos distintos
 por tema. Cada quadro mostra o total geral, a quantidade e o percentual de
 Ketlyn, Camila, Joyce e Thamires. O total inclui produtos sem estilista
 atribuída. Quando o total é zero, os percentuais exibem 0%.
+Na tela, os quadros têm largura compacta com as duas colunas numéricas próximas.
 
 As pendências de cor, aviamento e estampa e as amostras iniciais e em atraso
 usam os mesmos critérios dos relatórios por estilista. O indicador do fluxo
