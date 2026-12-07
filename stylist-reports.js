@@ -66,13 +66,15 @@ function buildD36Index(records, reference=new Date(), isCanceledOrder) {
 }
 
 const STYLIST_IDS = ['camila','ketlyn','joyce','thamires'];
+const SAMPLE_PENDING_SECTORS = new Set(['01A','01B','1B2']);
 const SECTIONS = [
+    {key:'pedido-setor-01',theme:'PEDIDO',title:'PENDÊNCIAS NO SETOR 01'},
     {key:'pedido-estampa',theme:'PEDIDO',title:'PRODUTOS COM PENDÊNCIA DE ESTAMPA'},
     {key:'pedido-aviamento',theme:'PEDIDO',title:'PRODUTOS COM PENDÊNCIA DE AVIAMENTO'},
     {key:'pedido-cor',theme:'PEDIDO',title:'PRODUTOS COM PENDÊNCIA DE COR'},
     {key:'amostra-atraso',theme:'AMOSTRA',title:'PRODUTOS EM ATRASO'},
     {key:'amostra-sem-data',theme:'AMOSTRA',title:'PRODUTOS SEM DATA DE ENTREGA VÁLIDA'},
-    {key:'amostra-permanencia',theme:'AMOSTRA',title:'MAIS DE 15 DIAS EM 01A, 01B OU 1B2'}
+    {key:'amostra-permanencia',theme:'AMOSTRA',title:'PENDÊNCIAS NOS SETORES 01A, 01B E 1B2'}
 ];
 
 // Project only fields used by Raio X / reports. As on the screen, consolidate
@@ -132,7 +134,7 @@ function buildStylistReports(orderRecords, sampleProducts, reference, day, sourc
     const byProduct=(a,b)=>a.codigo.localeCompare(b.codigo,'pt-BR')||a.numero.localeCompare(b.numero);
     return STYLIST_IDS.map(id=>{
         const items=[];
-        let invalidDeliveries=0, invalidMovement=0;
+        let invalidDeliveries=0;
         const add=(key,p,reason,extra={})=>items.push({
             numero:String(p.numero || p.op || ''),parts:p.reportParts || (p.theme==='AMOSTRA'?['FE']:[]),codigo:p.codigo,imageCode:p.imageCode || p.codigo,
             sector:p.sector || p.sectors?.join(' / ') || '',sectorLabel:p.sectorLabel || p.descSetor || '',
@@ -142,6 +144,7 @@ function buildStylistReports(orderRecords, sampleProducts, reference, day, sourc
             const extra={theme:'PEDIDO',week:p.semanaPedido,description:p.descricao,customer:p.cliente,
                 quantity:p.qtdeOriginal,sectorLabel:p.setorDias.map(s=>`${s.setor}: ${s.dias} dias`).join(' | '),
                 styleStatus:p.estilo.join(' / '),detailLabel:'Semana pedido',delivery:p.semanaPedido || 'Não informada'};
+            if(p.sectors.includes('01'))add('pedido-setor-01',p,'Pendente no setor 01',extra);
             const pendingStatuses=p.estilo.filter(isEstampaStatusPendente);
             if(pendingStatuses.length)add('pedido-estampa',p,pendingStatuses.join(' | '),extra);
             if(p.setoresAviamento.includes('X01'))add('pedido-aviamento',p,'Pendência de aviamento - setor X01',extra);
@@ -156,18 +159,17 @@ function buildStylistReports(orderRecords, sampleProducts, reference, day, sourc
                 if(invalid)invalidDeliveries++;
                 add('amostra-sem-data',p,invalid?`Data de entrega inválida: ${p.delivery}`:'Sem data de entrega informada',extra);
             }
-            if(['01A','01B','1B2'].includes(p.sector)) {
-                if(p.daysInSector==null)invalidMovement++;
-                else if(p.daysInSector>15)add('amostra-permanencia',p,`${p.sector}: ${p.daysInSector} dias no setor (limite 15)`,extra);
-            }
+            const pendingSectors=(p.mainSectors || [p.sector]).filter(sector=>SAMPLE_PENDING_SECTORS.has(sector));
+            if(pendingSectors.length)add('amostra-permanencia',p,
+                `Pendente ${pendingSectors.length===1?'no setor':'nos setores'} ${pendingSectors.join(' / ')}`,extra);
         }
         const consolidated=consolidateStylistItems(items);
         const order=new Map(SECTIONS.map((s,i)=>[s.key,i]));
         consolidated.sort((a,b)=>order.get(a.groupKey)-order.get(b.groupKey)||(a.groupKey==='amostra-atraso'?b.sortDate.localeCompare(a.sortDate):0)||byProduct(a,b));
         return {type:`estilista-${id}`,stylist:id,title:`${stylists.label(id)} - Pendências de pedidos e amostras`,
             grouping:'stylist',sections:SECTIONS,countLabel:'produtos/tema',
-            description:'PEDIDO: pendências de estampa, aviamento (X01) e cor (D01) do Raio X. AMOSTRA: entregas vencidas, sem data válida ou mais de 15 dias em 01A/01B/1B2. Um produto pode aparecer em mais de um subtema.',
-            warnings:[invalidDeliveries?`${invalidDeliveries} entregas inválidas incluídas em sem data válida.`:'',invalidMovement?`${invalidMovement} amostras sem movimentação válida não foram classificadas por permanência.`:''].filter(Boolean).join(' '),
+            description:'PEDIDO: pendências do setor 01, de estampa, de aviamento (X01) e de cor (D01). AMOSTRA: entregas vencidas, sem data válida e todas as pendências em 01A, 01B e 1B2. Um produto pode aparecer em mais de um subtema.',
+            warnings:invalidDeliveries?`${invalidDeliveries} entregas inválidas incluídas em sem data válida.`:'',
             uniqueProducts:new Set(consolidated.map(p=>p.codigo.trim().toUpperCase())).size,items:consolidated};
     });
 }

@@ -108,12 +108,13 @@ Plano: reutilizar classificação e critérios existentes; compor snapshots por 
 renderizar os grupos na tela e no PDF; testar variantes, datas e permanência;
 conferir PDFs com fotos e navegador, revisar e publicar.
 
-Cada horário acrescenta os quatro relatórios gerais e um relatório para
+Cada geração pelo botão acrescenta os quatro relatórios gerais e um relatório para
 Camila, Ketlyn, Joyce e Thamires. A atribuição usa `product-stylist.js`, sem mudar
 prefixos nem incluir produtos classificados como "Sem estilista".
 
-Os seis grupos, sempre visíveis mesmo vazios, são:
+Os sete grupos aparecem nesta ordem, inclusive quando vazios.
 
+- PEDIDO / PENDÊNCIAS NO SETOR 01: pedidos ativos presentes no setor 01 do ERP.
 - PEDIDO / PRODUTOS COM PENDÊNCIA DE ESTAMPA: universo e vínculos do Raio X,
   classificação de status compartilhada com a tela Sit. Estampa. Não usa o local
   de modelagem como status de produto.
@@ -123,9 +124,9 @@ Os seis grupos, sempre visíveis mesmo vazios, são:
   Paulo. Entregas de hoje não estão atrasadas.
 - AMOSTRA / PRODUTOS SEM DATA DE ENTREGA VÁLIDA: datas vazias ou inválidas; as
   inválidas recebem identificação explícita e aviso.
-- AMOSTRA / MAIS DE 15 DIAS EM 01A, 01B OU 1B2: setor principal atual FE/D36 e dias
-  da sua movimentação. Exatamente 15 dias não entra; fluxos paralelos não mudam
-  esse prazo. Sem movimentação válida não é possível classificar permanência.
+- AMOSTRA / PENDÊNCIAS NOS SETORES 01A, 01B E 1B2: amostras com saldo pendente
+  no fluxo principal da Prog Feira, independentemente dos dias no setor ou da
+  disponibilidade da data de movimentação.
 
 Um produto com várias pendências aparece em cada subtema correspondente. O total
 de pendências distingue essas ocorrências da contagem de produtos/OFs únicos.

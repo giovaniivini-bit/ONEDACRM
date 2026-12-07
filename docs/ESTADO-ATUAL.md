@@ -1,5 +1,12 @@
 # Estado atual — Oneda CRM
 
+## Relatórios das estilistas — pendências do setor 01 e das amostras (07/12/2026)
+
+Os relatórios de Camila, Ketlyn, Joyce e Thamires abrem com as pendências do
+setor 01. A última seção lista todas as amostras pendentes em 01A, 01B e 1B2,
+independentemente do tempo no setor. As novas gerações aplicam a regra na tela
+e no PDF. Um produto aparece uma vez por tema.
+
 ## Raio X — resumo do card (07/12/2026)
 
 Os setores aparecem juntos abaixo da referência, com a maior permanência quando
