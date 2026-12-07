@@ -37,6 +37,30 @@ test('oculta a OF cancelada no Raio X e mantém outra OF ativa do mesmo código'
     assert.deepEqual(products.map(item => [item.op,item.codigo]), [['456','01.00.123A'],['123','01.00.123A'],['123','01.00.123B']]);
 });
 
+test('agrupa OFs elegíveis pelo código completo e preserva as pendências de cada OF', () => {
+    const products = rx.build([
+        row('05G', { op: '079043', codigo: '01.17.42.0597', diasParado: 4 }),
+        row('13', { op: '079096', codigo: '01.17.42.0597', diasParado: 8 }),
+        row('CM1', { op: '079096', codigo: '01.17.42.0597', diasParado: 5 }),
+        row('88', { op: '079096', codigo: '01.17.42.0597', parte: 'D7' }),
+        row('20', { op: '079097', codigo: '01.17.42.0597', statusEstilo: 'PEDIDO CANCELADO' }),
+        row('05G', { op: '079101', codigo: '01.17.42.0597A' })
+    ]);
+    const cards = filters => rx.groupByProduct(rx.filter(products, { ...defaults, ...filters }, helpers));
+    const [product, variant] = cards({ stylist: 'thamires' });
+    assert.equal(variant.length, 1);
+    assert.equal(variant[0].codigo, '01.17.42.0597A');
+    assert.deepEqual(product.map(p => p.op), ['079043', '079096']);
+    assert.deepEqual(product.map(p => p.setorDias), [
+        [{ setor: '05G', dias: 4 }],
+        [{ setor: 'CM1', dias: 5 }, { setor: '13', dias: 8 }]
+    ]);
+    assert.deepEqual(product.map(p => p.malotes), [[], ['88']]);
+    assert.deepEqual(cards({ search: '079096' }).map(orders => orders.map(p => p.op)), [['079096']]);
+    assert.deepEqual(cards({ sectors: ['13'] }).map(orders => orders.map(p => p.op)), [['079096']]);
+    assert.deepEqual(cards({ sectors: ['05G'], malote: 'pending' }), []);
+});
+
 test('inclui todos os setores solicitados e normaliza setores numéricos', () => {
     const products = rx.build([...rx.SECTORS.map(s => row(s)), row('1'), row('088', { partes: ['D7'] }), row('83', { parte: 'D3' })]);
     assert.equal(products.length, 1);

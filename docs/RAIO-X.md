@@ -18,11 +18,11 @@ completos e sufixos preservados.
 Fonte: mesma planilha `testess` sincronizada pelo CRM. A tela fica em Estilo Pedido,
 logo após Pend. Setor 01.
 
-Um card por OF e código completo, reunindo os setores 01, 02, 03, 04, 05G, 43, CM1,
-05, 06, 12, 13, 20, 26, 31 e 106. Produtos diferentes da mesma OF não são unidos.
-Os setores secundários não criam cards por si só. OFs com status de estilo
-Pedido cancelado ficam fora dos cards e dos totais. Outras OFs ativas com o
-mesmo código continuam visíveis.
+Cada card corresponde a um código completo, incluído o sufixo, com uma única
+foto para todas as OFs que passaram pelos filtros. Setores 01, 02, 03, 04, 05G,
+43, CM1, 05, 06, 12, 13, 20, 26, 31 e 106, dias, status e pendências aparecem por
+OF. O botão de detalhes abre a OF correspondente. Setores secundários não criam
+cards por si só. OFs canceladas ficam fora da tela e dos totais.
 
 Cor D01 e aviamento X01 são cruzados pela mesma OF e código completo.
 Filtros Com cor e Com aviamento são inclusivos: o produto que tem ambas aparece
@@ -33,8 +33,8 @@ Os status de estilo reutilizam os grupos do Setor 01; status desconhecidos ficam
 em Todos. Quando há status distintos por setor, todos são apresentados e o filtro
 aceita qualquer um dos status exibidos. Modelagem oferece valores dinâmicos.
 
-Quantidade: maior quantidade consolidada entre setores, sem somar novamente o mesmo
-produto por estar em várias etapas. O card explicita esse critério. Cada setor mantém
+Quantidade por OF: maior quantidade consolidada entre setores, sem somar
+novamente o mesmo produto por estar em várias etapas. O card explicita esse critério. Cada setor mantém
 seus próprios dias de permanência. A contagem por setor pode somar mais que o total
 de cards, porque o produto pode estar em vários setores.
 
@@ -44,19 +44,18 @@ setor marcado é incluído uma única vez. Todos ou desmarcar o último setor re
 a base inteira. As contagens dos botões respeitam os demais filtros e não são
 zeradas pela seleção de outro setor, permitindo comparar e ampliar a seleção.
 Filtros globais do CRM também restringem os produtos principais, mas nunca removem
-os registros secundários usados no cruzamento. PDF usa o conjunto visível.
+os registros secundários usados no cruzamento. PDF usa o conjunto visível, com os detalhes de cada OF expandidos.
 
-Impressão: grupos de até seis cards, três colunas e duas linhas em A4 paisagem.
+Impressão: grupos de até oito cards, quatro colunas em A4 paisagem.
 Margens de 12 mm em todos os lados, prevalecendo sobre a margem global.
 Identificação, descrição e detalhes em linhas próprias, com quebra de texto e altura
 automática, sem esconder excedentes. Layout exclusivo de impressão não altera a tela.
-O resumo e os totais aparecem somente na primeira folha. Controles e seleção de
-setores ficam ocultos, assim como os metadados de cliente/marca/etiqueta/semana/OC/peças.
-Permanecem a identificação do produto, foto em destaque, setores/dias, status e
+Controles, painéis de totais e seleção de setores ficam ocultos. Permanecem a
+identificação do produto, foto, informações da OF, setores, dias, status e
 pendências de cor, aviamento e malote. O modo da tela é restaurado após imprimir.
 
 Validação: testes de consolidação, chaves, setores, D7, grupos de estilo e combinações.
-O smoke opcional com CRM_SMOKE_PDF testa 17 cards ([6,6,5]), caso denso,
+O smoke opcional com CRM_SMOKE_PDF testa 17 cards ([8,8,1]), caso denso,
 fallback de foto e restauração após impressão. O PDF gerado deve ser conferido
 quanto à contagem real por página e renderizado para revisão visual.
 

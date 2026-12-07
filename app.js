@@ -1797,7 +1797,10 @@
         const b01 = document.getElementById('badge-setor01');
         if (b01) b01.textContent = s01;
         const bRaioX = document.getElementById('badge-raio-x');
-        if (bRaioX) bRaioX.textContent = window.CRMRaioX.build(state.allData).length;
+        if (bRaioX) {
+            const rx = window.CRMRaioX;
+            bRaioX.textContent = rx.groupByProduct(rx.build(state.allData)).length;
+        }
 
         
         const sMalotes = state.allData.filter(r => r.setor === '88' || r.setor === '83' || r.setor === '088' || r.setor === '083').length;
@@ -4154,6 +4157,9 @@
         const modelMenuScroll = previousModelMenu?.querySelector('.follow-multi-options').scrollTop;
         const focusedModelControl = previousModelMenu?.contains(document.activeElement) ? document.activeElement : null;
         const visible = api.filter(products, f, helpers);
+        const cards = api.groupByProduct(visible);
+        const totalProducts = api.groupByProduct(products).length;
+        const countProducts = predicate => cards.filter(orders => orders.some(predicate)).length;
         const observations = window.CRMFollowProduct.buildObservationIndex(state.allData, state.progFeiraExternalData);
         const renderObservations = key => {
             const { observation1 = [], observation2 = [] } = observations.get(key) || {};
@@ -4163,7 +4169,7 @@
             ).join('');
             return content ? `<dl class="rx-product-observations">${content}</dl>` : '';
         };
-        const sectorCandidates = api.filter(products, { ...f, sectors: [] }, helpers);
+        const sectorCandidates = api.groupByProduct(api.filter(products, { ...f, sectors: [] }, helpers));
         const sectorNames = api.sectorNames(state.allData);
         const sectorLabel = code => sectorNames[code] ? `${code} — ${sectorNames[code]}` : code;
         const shortSectorName = code => {
@@ -4179,7 +4185,7 @@
             return abbreviations.find(([pattern]) => pattern.test(clean))?.[1] || name || '—';
         };
         const toolbarCount = document.getElementById('toolbarActiveCount');
-        if (toolbarCount) toolbarCount.textContent = visible.length;
+        if (toolbarCount) toolbarCount.textContent = cards.length;
         const clients = [...new Set(products.map(p => p.cliente).filter(Boolean))].sort();
         const models = [...new Set([...products.flatMap(p => p.modelagem), ...f.model])].sort();
         const select = (field, title, options) => `<label class="rx-filter"><span>${title}</span><select class="crm-input" data-rx-filter="${field}">${[['all', 'Todos'], ...options].map(([value, label]) => `<option value="${escapeHtml(value)}" ${f[field] === value ? 'selected' : ''}>${escapeHtml(label)}</option>`).join('')}</select></label>`;
@@ -4205,10 +4211,30 @@
             const title = isColor ? 'Cor pendente · D01' : 'Aviamento pendente · X01';
             return `<section class="rx-sheet-details" data-rx-sheet="${kind}"><h4>${title}${source?.isLive === false ? '<small>Cache local</small>' : ''}</h4>${sheet.items.map(item => `<article class="rx-sheet-item"><div class="rx-sheet-item-heading"><strong>${escapeHtml(item.name || (isColor ? 'Cor não informada' : 'Aviamento não informado'))}</strong>${isColor && item.description ? `<span class="rx-sheet-description">Pantone: ${escapeHtml(item.description)}</span>` : ''}</div>${!isColor && item.description && item.description.toUpperCase() !== item.name.toUpperCase() ? `<span class="rx-sheet-description">${escapeHtml(item.description)}</span>` : ''}<p class="rx-sheet-delivery" data-delivery-kind="${item.delivery.kind}"><span>${item.delivery.label}:</span> <strong>${escapeHtml(item.delivery.value)}</strong></p>${item.observation ? `<p class="rx-sheet-observation"><strong>Observação:</strong> ${escapeHtml(item.observation)}</p>` : ''}</article>`).join('')}</section>`;
         };
+
+        const renderOrder = (p, grouped, productDescription) => {
+            const details = `<div class="s13-card-meta-grid">${meta('Cliente', p.cliente)}${meta('Marca / Grupo', p.marca)}${meta('Etiqueta', p.etiqueta)}${meta('Semana pedido', p.pedDescPeriodo || p.semanaPedido)}${meta('OC / RIS', p.oc)}${meta('Peças no setor (máximo)', formatNumber(p.qtdeOriginal))}</div>`;
+            const pendingSectors = `<div class="s13-card-meta-grid rx-secondary">
+                <div class="s13-meta-item"><span class="s13-meta-label">Setor Aviamento</span><span class="s01-sector-chip-list">${p.setoresAviamento.length ? '<span class="s01-sector-chip danger badge-pulse-red">SETOR X01</span>' : '<span class="s01-sector-chip empty">—</span>'}</span></div>
+                <div class="s13-meta-item"><span class="s13-meta-label">Setor Cor</span><span class="s01-sector-chip-list">${p.setoresCor.length ? '<span class="s01-sector-chip danger badge-pulse-red">SETOR D01</span>' : '<span class="s01-sector-chip empty">—</span>'}</span></div>
+            </div>`;
+            const extras = `${renderSheetDetails(p.colorSheet, 'color')}
+            ${renderSheetDetails(p.trimSheet, 'trim')}
+            ${renderObservations(p.key)}`;
+            const malote = `<div class="rx-secondary"><span class="s01-sector-chip ${p.malotes.length ? 'danger' : 'success'}">Malote D7: ${p.malotes.length ? p.malotes.join(' / ') : 'Sem pendência'}</span></div>`;
+            return `
+                ${grouped ? `<span class="s13-card-op-badge">OF ${escapeHtml(p.op)}</span>` : ''}
+                ${grouped && p.descricao && p.descricao !== productDescription ? `<div class="s13-card-description">${escapeHtml(p.descricao)}</div>` : ''}
+                <div class="rx-sector-counts">${p.setorDias.map(s => `<span class="badge badge-cyan">${escapeHtml(sectorLabel(s.setor))} • ${s.dias} dias</span>`).join('')}</div>
+                <div class="rx-status"><small>Status de estilo</small>${p.estilo.length ? p.estilo.map(status => renderSetor01StyleBadge({ statusEstilo: status })).join('') : renderSetor01StyleBadge({})}</div>
+                <div class="rx-status"><small>Status de modelagem</small>${p.modelagem.map(s => renderStatusModelagemBadge(s)).join('')}</div>
+                ${grouped ? `${pendingSectors}${malote}<details class="rx-order-details"><summary>Mais informações da OF</summary><div>${details}${extras}</div></details>` : `${details}${pendingSectors}${extras}${malote}`}
+                <button type="button" class="s13-btn-action primary" data-rx-op="${escapeHtml(p.op)}">${grouped ? `Detalhes da OF ${escapeHtml(p.op)}` : 'Detalhes da OP'}</button>`;
+        };
         container.innerHTML = `<section id="raioXView">
-            <div class="module-view-header"><h2>Raio X</h2><p class="module-view-description">Produtos por OF e código completo • Setores principais e pendências secundárias</p></div>
+            <div class="module-view-header"><h2>Raio X</h2><p class="module-view-description">Uma foto por produto • Setores e pendências por OF</p></div>
             <div class="table-card rx-sector-summary"><h3>Produtos por setor</h3><p>Selecione um ou mais setores. Passe o mouse para ver o nome completo.</p><div class="rx-sector-selector" role="group" aria-label="Selecionar setores do Raio X"><div class="rx-sector-row"><button type="button" class="rx-sector-toggle ${f.sectors.length ? '' : 'selected'}" data-rx-sector="all" aria-pressed="${!f.sectors.length}"><strong>Todos</strong><span class="rx-sector-name"></span><span class="rx-sector-quantity">${sectorCandidates.length}</span></button></div>${[['01', '02', '03', '04', '05G'], ['05', '06', '12', '13', '26', '20', '31', '106'], ['43', 'CM1']].map(row => `<div class="rx-sector-row">${row.map(s => {
-                const count = sectorCandidates.filter(p => p.sectors.includes(s)).length;
+                const count = sectorCandidates.filter(orders => orders.some(p => p.sectors.includes(s))).length;
                 const title = `${sectorLabel(s)}: ${count} produtos`;
                 return `<button type="button" class="rx-sector-toggle ${f.sectors.includes(s) ? 'selected' : ''}" data-rx-sector="${s}" aria-pressed="${f.sectors.includes(s)}" aria-label="Setor ${escapeHtml(title)}" title="${escapeHtml(title)}"><strong>${s}</strong><span class="rx-sector-name">${escapeHtml(shortSectorName(s))}</span><span class="rx-sector-quantity ${count > 1 ? 'high' : ''}">${count}</span></button>`;
             }).join('')}</div>`).join('')}</div></div>
@@ -4233,37 +4259,27 @@
                 ${select('malote', 'Malotes D7', Object.entries(labels.malote))}
                 <button class="exec-action-btn" data-rx-clear>Limpar filtros</button>
             </div>
-            <p class="rx-filter-summary">${escapeHtml(activeLabels.join(' • ') || 'Todos os produtos dos setores selecionados para o Raio X')} • ${visible.length} de ${products.length} produtos</p>
+            <p class="rx-filter-summary">${escapeHtml(activeLabels.join(' • ') || 'Todos os produtos dos setores selecionados para o Raio X')} • ${cards.length} de ${totalProducts} produtos</p>
             <div class="rx-kpis">
-                ${metric('Produtos exibidos', visible.length)}
+                ${metric('Produtos exibidos', cards.length)}
                 ${metric('OFs', new Set(visible.map(p => p.op)).size)}
-                ${metric('Com cor pendente', visible.filter(p => p.setoresCor.length).length)}
-                ${metric('Com aviamento pendente', visible.filter(p => p.setoresAviamento.length).length)}
-                ${metric('Com malote pendente', visible.filter(p => p.malotes.length).length)}
+                ${metric('Com cor pendente', countProducts(p => p.setoresCor.length))}
+                ${metric('Com aviamento pendente', countProducts(p => p.setoresAviamento.length))}
+                ${metric('Com malote pendente', countProducts(p => p.malotes.length))}
             </div>
             <div id="raioXGallery" class="s13-photo-grid">
-                ${visible.length ? visible.map((p, index) => {
+                ${cards.length ? cards.map((orders, index) => {
+                    const p = orders[0];
+                    const grouped = orders.length > 1;
                     const img = getProductImage(p.codigo);
                     return `<article class="s13-photo-card rx-card">
                         <div class="s13-photo-wrapper">
                             ${img.hasImage ? `<img class="s13-photo-img" src="${escapeHtml(img.thumbUrl)}" data-rx-fallback="${escapeHtml(img.proxyUrl || '')}" alt="${escapeHtml(p.codigo)}" loading="lazy"><button class="s13-photo-overlay" data-rx-image="${index}" aria-label="Ampliar imagem de ${escapeHtml(p.codigo)}">Ampliar foto</button>` : '<div class="s13-photo-placeholder">Imagem indisponível</div>'}
                         </div>
                         <div class="s13-card-body">
-                            <div class="s13-card-code-row"><strong class="s13-card-code">${escapeHtml(p.codigo)}</strong><span class="s13-card-op-badge">OF ${escapeHtml(p.op)}</span></div>
+                            <div class="s13-card-code-row"><strong class="s13-card-code">${escapeHtml(p.codigo)}</strong><span class="s13-card-op-badge">${grouped ? `${orders.length} OFs` : `OF ${escapeHtml(p.op)}`}</span></div>
                             <div class="s13-card-description">${escapeHtml(p.descricao || 'Produto')}</div>
-                            <div class="rx-sector-counts">${p.setorDias.map(s => `<span class="badge badge-cyan">${escapeHtml(sectorLabel(s.setor))} • ${s.dias} dias</span>`).join('')}</div>
-                            <div class="rx-status"><small>Status de estilo</small>${p.estilo.length ? p.estilo.map(status => renderSetor01StyleBadge({ statusEstilo: status })).join('') : renderSetor01StyleBadge({})}</div>
-                            <div class="rx-status"><small>Status de modelagem</small>${p.modelagem.map(s => renderStatusModelagemBadge(s)).join('')}</div>
-                            <div class="s13-card-meta-grid">${meta('Cliente', p.cliente)}${meta('Marca / Grupo', p.marca)}${meta('Etiqueta', p.etiqueta)}${meta('Semana pedido', p.pedDescPeriodo || p.semanaPedido)}${meta('OC / RIS', p.oc)}${meta('Peças no setor (máximo)', formatNumber(p.qtdeOriginal))}</div>
-                            <div class="s13-card-meta-grid rx-secondary">
-                                <div class="s13-meta-item"><span class="s13-meta-label">Setor Aviamento</span><span class="s01-sector-chip-list">${p.setoresAviamento.length ? '<span class="s01-sector-chip danger badge-pulse-red">SETOR X01</span>' : '<span class="s01-sector-chip empty">—</span>'}</span></div>
-                                <div class="s13-meta-item"><span class="s13-meta-label">Setor Cor</span><span class="s01-sector-chip-list">${p.setoresCor.length ? '<span class="s01-sector-chip danger badge-pulse-red">SETOR D01</span>' : '<span class="s01-sector-chip empty">—</span>'}</span></div>
-                            </div>
-                            ${renderSheetDetails(p.colorSheet, 'color')}
-                            ${renderSheetDetails(p.trimSheet, 'trim')}
-                            ${renderObservations(p.key)}
-                            <div class="rx-secondary"><span class="s01-sector-chip ${p.malotes.length ? 'danger' : 'success'}">Malote D7: ${p.malotes.length ? p.malotes.join(' / ') : 'Sem pendência'}</span></div>
-                            <button class="s13-btn-action primary" data-rx-op="${index}">Detalhes da OP</button>
+                            ${grouped ? orders.map(order => `<section class="rx-order">${renderOrder(order, true, p.descricao)}</section>`).join('') : renderOrder(p, false)}
                         </div>
                     </article>`;
                 }).join('') : '<div class="table-card rx-empty">Nenhum produto encontrado para os filtros selecionados.</div>'}
@@ -4315,10 +4331,12 @@
             renderActiveView();
             container.querySelector(`[data-rx-sector="${sector}"]`)?.focus({ preventScroll: true });
         }));
-        container.querySelectorAll('[data-rx-op]').forEach(el => el.addEventListener('click', () => window.crmOpenOpModal(visible[Number(el.dataset.rxOp)].op)));
+        container.querySelectorAll('[data-rx-op]').forEach(el => el.addEventListener('click', () => window.crmOpenOpModal(el.dataset.rxOp)));
         container.querySelectorAll('[data-rx-image]').forEach(el => el.addEventListener('click', () => {
-            const p = visible[Number(el.dataset.rxImage)];
-            window.crmOpenImageLightbox(getProductImage(p.codigo).largeUrl, p.codigo, `OF ${p.op} • ${p.descricao || ''}`);
+            const orders = cards[Number(el.dataset.rxImage)];
+            const p = orders[0];
+            const reference = orders.length === 1 ? `OF ${p.op}` : `${orders.length} OFs`;
+            window.crmOpenImageLightbox(getProductImage(p.codigo).largeUrl, p.codigo, `${reference} • ${p.descricao || ''}`);
         }));
         container.querySelectorAll('[data-rx-fallback]').forEach(img => img.addEventListener('error', () => {
             if (img.dataset.rxTried || !img.dataset.rxFallback) { img.hidden = true; return; }
@@ -4346,6 +4364,7 @@
             cards.slice(offset, offset + 8).forEach(card => {
                 const copy = card.cloneNode(true);
                 copy.querySelectorAll('.s13-photo-overlay, .s13-btn-action').forEach(el => el.remove());
+                copy.querySelectorAll('.rx-order-details').forEach(detail => { detail.open = true; });
                 copy.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
                 copy.querySelectorAll('img').forEach(img => {
                     img.loading = 'eager';

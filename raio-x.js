@@ -139,6 +139,16 @@
             return true;
         });
     }
+    function groupByProduct(orders) {
+        const groups = new Map();
+        for (const order of orders) {
+            const code = norm(order.codigo);
+            if (!groups.has(code)) groups.set(code, []);
+            groups.get(code).push(order);
+        }
+        return [...groups.values()];
+    }
+
     function sectorNames(records) {
         const names = {};
         for (const row of records || []) {
@@ -151,5 +161,5 @@
         return Object.fromEntries(Object.entries(names).map(([code, values]) => [code, [...values].sort().join(' / ')]));
     }
 
-    return { SECTORS, build, filter, sectorNames, buildSheetDetailsIndex, enrichWithSheets, isCanceledStyle, getSheetStyleStatus, buildCanceledOrderIndex };
+    return { SECTORS, build, filter, groupByProduct, sectorNames, buildSheetDetailsIndex, enrichWithSheets, isCanceledStyle, getSheetStyleStatus, buildCanceledOrderIndex };
 }));

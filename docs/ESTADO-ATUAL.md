@@ -1,5 +1,15 @@
 # Estado atual — Oneda CRM
 
+## Raio X — uma foto por produto (07/12/2026)
+
+O Raio X agrupa por código completo as OFs que atendem aos filtros. Cada produto
+tem um card e uma foto. Os setores, dias, pendências e detalhes continuam
+vinculados à OF de origem. Os totais de produtos contam códigos distintos e o
+indicador de OFs conta as ordens distintas. A impressão usa os cards agrupados.
+
+283 testes passaram. No Edge foram validados agrupamento, setores por OF,
+botão de detalhes, busca por OF e geração do PDF.
+
 ## Raio X — seleção múltipla de status de modelagem (02/12/2026)
 
 O filtro Status de modelagem usa caixas de seleção. Um card aparece quando tem

@@ -6130,6 +6130,15 @@ body.light-mode .prog-feira-flow-step.active .prog-feira-sector-flag { backgroun
 @media (max-width:1400px) { .rx-sector-row { grid-template-columns:repeat(4,minmax(0,1fr)); } }
 @media (max-width:580px) { #raioXView { width:calc(100vw - 48px); } .rx-sector-row { grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; } .rx-sector-toggle { padding:7.5px; gap:4.5px; } }
 .rx-card .s13-card-body { padding:12px; gap:10px; min-width:0; }
+.rx-card .rx-order { display:grid; gap:7px; min-width:0; padding:8px; border:1px solid var(--border-base); border-radius:6px; }
+.rx-order > .s13-card-op-badge { justify-self:start; }
+.rx-order-details summary { cursor:pointer; color:var(--text-secondary); }
+.rx-order-details > div { display:grid; gap:7px; margin-top:7px; }
+@media print {
+    #raioXView .rx-order { padding:1mm; gap:1mm; margin:1mm 0; }
+    #raioXView .rx-order-details summary { display:none; }
+    #raioXView .rx-order-details > div { gap:1mm; margin-top:0; }
+}
 .rx-card .s13-photo-wrapper { height:240px; min-height:240px; flex:0 0 240px; }
 .rx-card .s13-card-meta-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
 .rx-card .s13-card-description, .rx-card .s13-meta-value, .rx-status { white-space:normal; overflow-wrap:anywhere; }

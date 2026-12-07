@@ -4,6 +4,13 @@ Registro consolidado em 12/10/2026 a partir desta conversa e dos documentos do c
 Não é transcrição integral. O código e a VPS devem ser verificados para confirmar o
 estado presente, especialmente após alterações realizadas por outros agentes.
 
+## Raio X — uma foto por produto (07/12/2026)
+
+O Raio X agrupa por código completo as OFs que atendem aos filtros. Cada produto
+tem um card e uma foto. Os setores, dias, pendências e detalhes continuam
+vinculados à OF de origem. Os totais de produtos contam códigos distintos e o
+indicador de OFs conta as ordens distintas. A impressão usa os cards agrupados.
+
 ## Raio X — seleção múltipla de status de modelagem (02/12/2026)
 
 O filtro Status de modelagem usa caixas de seleção. Um card aparece quando tem
