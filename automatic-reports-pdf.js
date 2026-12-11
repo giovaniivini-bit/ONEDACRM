@@ -2,13 +2,21 @@ const fs = require('node:fs');
 const PDFDocument = require('pdfkit');
 const { groupReportItems,formatForecastLine,getReportCardItems,formatProductSummary,getReportCardHeight,getComplementLines,getHighlightSegments } = require('./automatic-report-groups');
 
-function wrapComplementLines(item, doc, width) {
+const STYLIST_CARD_HEIGHT = 248;
+const COMPLEMENT_LINE_HEIGHT = 9;
+
+function cardImageHeight(width, stylist) {
+    const proportionalHeight=(width-6)*210/297+4;
+    return stylist?Math.min(proportionalHeight,110):proportionalHeight;
+}
+
+function wrapSegments(paragraphs, doc, width) {
     doc.font('Helvetica').fontSize(7);
     const result=[];
-    for(const paragraph of getComplementLines(item)) {
+    for(const segments of paragraphs) {
         let line=[],text='';
         const flush=()=>{if(line.length)result.push(line);line=[];text='';};
-        for(const segment of getHighlightSegments(paragraph))for(const character of segment.text) {
+        for(const segment of segments)for(const character of segment.text) {
             if(character==='\n') {flush();continue;}
             if(text&&doc.widthOfString(text+character)>width)flush();
             const last=line[line.length-1];
@@ -20,29 +28,45 @@ function wrapComplementLines(item, doc, width) {
     }
     return result;
 }
+function wrapComplementLines(item, doc, width) {
+    return wrapSegments(getComplementLines(item).map(getHighlightSegments),doc,width);
+}
+
+function prepareStylistForecastCards(item,doc,width) {
+    const paragraphs=(item.forecasts || []).map(entry=>[{text:formatForecastLine(entry),highlight:false}]);
+    const lines=wrapSegments(paragraphs,doc,width-10).map(runs=>runs.map(run=>run.text).join(''));
+    if(!lines.length)return [item];
+    const cards=[];
+    for(let offset=0;offset<lines.length;offset+=4) {
+        cards.push({...item,forecastLines:lines.slice(offset,offset+4),
+            continuation:offset>0,forecastPart:offset>0?'continuação':''});
+    }
+    return cards;
+}
+
 function prepareComplementCards(item,report,doc,width) {
-    if(!getComplementLines(item).length)return [item];
-    const imageHeight=(width-6)*210/297+4;
-    const hasForecasts=Boolean(report.stylist&&item.forecasts?.length);
-    const start=hasForecasts?imageHeight+1+66+item.forecasts.length*9+4:
-        imageHeight+5+44+(report.stylist?28:0)+(report.type==='cores'?40:22)+4;
+    if((report.stylist && item.continuation) || !getComplementLines(item).length)return [item];
+    const imageHeight=cardImageHeight(width,report.stylist);
+    const start=report.stylist?imageHeight+1+66+(item.forecastLines?.length || 0)*COMPLEMENT_LINE_HEIGHT+4:
+        imageHeight+5+44+(report.type==='cores'?40:22)+4;
     const lines=wrapComplementLines(item,doc,width-10),cards=[];
+    const heightLimit=report.stylist?STYLIST_CARD_HEIGHT:480;
     let offset=0;
-    while(offset<lines.length) {
-        const continuation=offset>0,top=continuation?imageHeight+22:start;
-        const count=Math.max(1,Math.floor((480-top-8)/9));
+    do {
+        const continuation=cards.length>0,top=continuation?imageHeight+22:start;
+        const count=Math.max(0,Math.floor((heightLimit-top-8)/COMPLEMENT_LINE_HEIGHT));
         const runs=lines.slice(offset,offset+count);
         cards.push({...item,continuation:item.continuation||continuation,complementContinuation:continuation,
-            complementRuns:runs,complementStart:top,measuredHeight:Math.max(getReportCardHeight(item),top+runs.length*9+8)});
+            complementRuns:runs,complementStart:top,measuredHeight:Math.max(getReportCardHeight(item),top+runs.length*COMPLEMENT_LINE_HEIGHT+8)});
         offset+=runs.length;
-    }
+    } while(offset<lines.length);
     return cards;
 }
 function planReportPages(report, options={}) {
     const width=841.89, height=595.28, bottom=height-24, gap=8, cardHeight=getReportCardHeight({});
     const cardWidth=(width-48-gap*3)/4;
     const measureDoc=options.measureDoc || new PDFDocument({autoFirstPage:false});
-    const heightOf=item=>item.measuredHeight || getReportCardHeight(item);
+    const heightOf=item=>report.stylist?STYLIST_CARD_HEIGHT:item.measuredHeight || getReportCardHeight(item);
     const pages=[];
     let page, y;
     const nextPage=()=>{page={cards:[],headings:[]};pages.push(page);y=pages.length===1?52:34;};
@@ -50,7 +74,9 @@ function planReportPages(report, options={}) {
     const heading=(title)=>{
         if(title) {page.headings.push({title,y});y+=14;}
     };
-    groupReportItems(report).forEach((group,index)=>{
+    const groups=groupReportItems(report);
+    const printableGroups=report.stylist?groups.filter(group=>group.items.length):groups;
+    printableGroups.forEach((group,index)=>{
         if(index && (report.sections || report.type==='malotes') && report.items.length) {
             // Each theme starts at the top of its own sheet.
             nextPage();
@@ -74,7 +100,8 @@ function planReportPages(report, options={}) {
         } else if(index && !report.sections) y+=18;
         if(y+(group.title?14:0)+cardHeight>bottom) nextPage();
         heading(group.title);
-        const cards=group.items.flatMap(getReportCardItems).flatMap(item=>prepareComplementCards(item,report,measureDoc,cardWidth));
+        const cards=group.items.flatMap(item=>report.stylist?prepareStylistForecastCards(item,measureDoc,cardWidth):getReportCardItems(item))
+            .flatMap(item=>prepareComplementCards(item,report,measureDoc,cardWidth));
         for(let start=0;start<cards.length;start+=4) {
             const row=cards.slice(start,start+4), rowHeight=Math.max(...row.map(heightOf));
             if(y+rowHeight>bottom) {nextPage();heading(group.title ? `${group.title} (continuação)` : '');}
@@ -145,59 +172,56 @@ function createPdfRenderer(resolveImage) {
                 });
                 continue;
             }
-            if(!report.items.length && report.type!=='malotes'&&!report.sections) { line('Nenhum produto atende aos critérios nesta sincronização.',24,top,w-48,12); continue; }
+            if((report.stylist && !layout.cards.length) || (!report.items.length && report.type!=='malotes'&&!report.sections)) { line('Nenhum produto atende aos critérios nesta sincronização.',24,top,w-48,12); continue; }
             for(const section of layout.headings) {
                 doc.roundedRect(24,section.y,w-48,12,3).fill('#e0f2fe');
                 doc.font('Helvetica-Bold').fontSize(8).fillColor('#075985').text(section.title,30,section.y+2,{width:w-60,height:10,ellipsis:true});
             }
             for(const empty of layout.emptyTexts || []) line(empty.text,30,empty.y,w-60,10,'#64748b');
             layout.cards.forEach(({item,x,y,width:cw,height:ch},i) => {
-                const hasForecasts=Boolean(report.stylist&&item.forecasts?.length);
                 const reasonHeight=report.type==='cores'?40:22;
-                const extraHeight=report.stylist?28:0;
-                const imgH=(cw-6)*210/297+4;
+                const imgH=cardImageHeight(cw,report.stylist);
                 doc.roundedRect(x,y,cw,ch,5).fillAndStroke('#ffffff','#cbd5e1');
                 if(images[i]) {
                     try { doc.image(images[i],x+3,y+3,{fit:[cw-6,imgH-4],align:'center',valign:'center'}); }
                     catch (_) { line('Imagem indisponível',x+5,y+imgH/2,cw-10,9,'#64748b'); }
                 } else line(item.continuation?'Detalhes — continuação':'Imagem indisponível',x+5,y+imgH/2,cw-10,9,'#64748b');
-                const b=y+imgH+(hasForecasts?1:5);
+                const b=y+imgH+(report.stylist?1:5);
                 doc.font('Helvetica-Bold').fontSize(9).fillColor('#075985').text(item.codigo,x+5,b,{width:cw-10,height:12,ellipsis:true});
                 const drawComplements=()=>{
                     for(const [index,runs] of (item.complementRuns || []).entries()) {
                         doc.font('Helvetica').fontSize(7);
                         let left=x+5;
                         for(const run of runs) {
-                            doc.fillColor(run.highlight?'#b91c1c':'#334155').text(run.text,left,y+item.complementStart+index*9,{lineBreak:false});
+                            doc.fillColor(run.highlight?'#b91c1c':'#334155').text(run.text,left,y+item.complementStart+index*COMPLEMENT_LINE_HEIGHT,{lineBreak:false});
                             left+=doc.widthOfString(run.text);
                         }
                     }
                 };
                 if(item.complementContinuation) {drawComplements();return;}
-                if(hasForecasts) {
-                    const sectors=item.theme==='PEDIDO'?item.sectorLabel.replace(/:\s*(\d+)\s*dias?/g,' $1d').replace(/\s*\|\s*/g,' / '):`${item.sector} - ${item.sectorLabel}`;
+                if(report.stylist) {
+                    const sectors=item.theme==='PEDIDO'?(item.sectorLabel || '').replace(/:\s*(\d+)\s*dias?/g,' $1d').replace(/\s*\|\s*/g,' / '):`${item.sector} - ${item.sectorLabel}`;
                     line(`${formatProductSummary(item)} | ${sectors}${item.forecastPart?` | Prev. ${item.forecastPart}`:''}`,x+5,b+12,cw-10,7,'#334155',9);
                     line(`${item.detailLabel || 'Entrega'}: ${item.delivery || 'Não informada'} | ${item.etiqueta || ''}`,x+5,b+21,cw-10,7,'#334155',9);
                     line(item.theme==='PEDIDO'?`${item.description || ''} | ${item.quantity} peças`:`Prog.: ${item.customerProgram || '—'} | ${item.quantity} peças | ${item.consolidated?'até ':''}${item.daysInSector ?? '—'} dias no setor`,x+5,b+30,cw-10,7,'#334155',9);
                     line(item.theme==='PEDIDO'?`Status: ${item.styleStatus || 'Não informado'}`:`Mov.: ${item.movementDate || 'Não informada'}`,x+5,b+39,cw-10,7,'#334155',9);
                     doc.roundedRect(x+4,b+48,cw-8,18,3).fill('#fff1e6');
                     line(item.reason,x+7,b+49,cw-14,7,'#9a3412',17);
-                    item.forecasts.forEach((entry,n)=>line(formatForecastLine(entry),x+5,b+66+n*9,cw-10,7,'#075985',9));
+                    doc.font('Helvetica').fontSize(7).fillColor('#075985');
+                    (item.forecastLines || []).forEach((value,n)=>{
+                        doc.text(value,x+5,b+66+n*COMPLEMENT_LINE_HEIGHT,{lineBreak:false});
+                    });
                     drawComplements();
                     return;
                 }
                 line(`${formatProductSummary(item)?`${formatProductSummary(item)} | `:''}${item.sector} - ${item.sectorLabel}`,x+5,b+13,cw-10,7,'#334155',18);
                 line(`${item.detailLabel || 'Entrega'}: ${item.delivery || 'Não informada'} | ${item.etiqueta || ''}`,x+5,b+31,cw-10,7,'#334155',12);
-                if(report.stylist) {
-                    line(item.theme==='PEDIDO'?`${item.description || ''} | ${item.quantity || 0} peças`:`Prog.: ${item.customerProgram || '—'} | ${item.quantity} peças | ${item.consolidated?'até ':''}${item.daysInSector ?? '—'} dias no setor`,x+5,b+44,cw-10,7,'#334155',12);
-                    line(item.theme==='PEDIDO'?`Status: ${item.styleStatus || 'Não informado'}`:`Movimentação: ${item.movementDate || 'Não informada'}`,x+5,b+57,cw-10,7,'#334155',12);
-                }
-                doc.roundedRect(x+4,b+44+extraHeight,cw-8,reasonHeight,3).fill('#fff1e6');
-                line(item.reason,x+7,b+47+extraHeight,cw-14,7,'#9a3412',reasonHeight-4);
+                doc.roundedRect(x+4,b+44,cw-8,reasonHeight,3).fill('#fff1e6');
+                line(item.reason,x+7,b+47,cw-14,7,'#9a3412',reasonHeight-4);
                 drawComplements();
             });
         }
-        if(report.items.some(item=>item.consolidated&&(item.occurrences.length>1||item.forecasts.length>4))) {
+        if(!report.stylist && report.items.some(item=>item.consolidated&&(item.occurrences.length>1||item.forecasts.length>4))) {
             doc.addPage();
             doc.font('Helvetica-Bold').fontSize(14).fillColor('#122234').text('Detalhamento de OFs e partes',24,24,{width:doc.page.width-48});
             doc.moveDown(.5);

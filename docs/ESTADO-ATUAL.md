@@ -1,5 +1,13 @@
 # Estado atual — Oneda CRM
 
+## PDF das estilistas (11/12/2026)
+
+Os novos PDFs de Camila, Ketlyn, Joyce e Thamires começam no primeiro tema com
+produtos. Cada folha comporta oito cards do mesmo tema, em duas fileiras de quatro.
+Previsões e complementos longos continuam em cards compactos. A seção final de
+detalhamento de OFs e partes foi retirada desses PDFs. As ocorrências continuam
+consultáveis na tela e o histórico preserva os arquivos já gerados.
+
 ## Volume Estilo (07/12/2026)
 
 O botão Gerar relatórios cria o Volume Estilo primeiro, seguido dos oito

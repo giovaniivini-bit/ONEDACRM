@@ -88,11 +88,11 @@ test('cada tema começa em folha própria com cards alinhados ao topo',()=>{
     assert.equal(pages.flatMap(p=>p.cards).length,2);
 });
 
-test('títulos tema/subtema e seções vazias ficam no PDF sem perder cards em continuações',()=>{
+test('PDF das estilistas omite temas vazios e mantém até oito cards de cada tema por página',()=>{
     const [report]=stylistReports(Array.from({length:11},(_,i)=>order(`01.14.00.${i}`,'01')));
     const pages=planReportPages(report);
     assert.equal(pages.flatMap(p=>p.cards).length,22);
-    assert.ok(pages.every(p=>p.cards.length<=8));
+    assert.deepEqual(pages.map(p=>p.cards.length),[8,3,8,3]);
     assert.ok(pages[0].headings[0].title.startsWith('PEDIDO / PENDÊNCIAS NO SETOR 01'));
     for(const page of pages) {
         assert.ok(page.cards.every(c=>c.y+c.height<=595.28-24));
@@ -101,8 +101,27 @@ test('títulos tema/subtema e seções vazias ficam no PDF sem perder cards em c
     const empty=stylistReports([])[0];
     const emptyPages=planReportPages(empty);
     assert.equal(emptyPages.length,1);
-    assert.equal(emptyPages[0].headings.length,7);
-    assert.equal(emptyPages[0].emptyTexts.length,7);
+    assert.equal(emptyPages[0].headings.length,0);
+    assert.equal(emptyPages[0].cards.length,0);
+});
+
+test('PDF das estilistas pula a folha inicial vazia e preserva previsões e complementos na grade 4 × 2',()=>{
+    const forecasts=Array.from({length:10},(_,i)=>({sector:'D01',kind:'forecast',value:String(i),name:'Descrição extensa '.repeat(8)+'FIM-'+i}));
+    const value='Complemento extenso '.repeat(75)+'ULTIMA_LINHA';
+    const items=Array.from({length:8},(_,i)=>({codigo:String(i),consolidated:true,groupKey:'cor',
+        forecasts:forecasts.slice(0,4),complements:[{label:'Comp1',value:'PP SAMPLE 13/11',numero:'1'}]}));
+    items.push({...items[0],codigo:'extra',forecasts,complements:[{label:'Comp1',value,numero:'1'}]});
+    const report={stylist:'joyce',sections:[{key:'empty',theme:'PEDIDO',title:'SETOR 01'},{key:'cor',theme:'PEDIDO',title:'COR'}],items};
+    const pages=planReportPages(report);
+    assert.equal(pages[0].headings[0].title,'PEDIDO / COR');
+    assert.equal(pages[0].cards.length,8);
+    assert.ok(pages.every(page=>page.cards.length>0&&page.cards.length<=8));
+    assert.ok(pages.flatMap(page=>page.cards).every(card=>card.y+card.height<=595.28-24));
+    const extra=pages.flatMap(page=>page.cards).filter(card=>card.item.codigo==='extra').map(card=>card.item);
+    assert.equal(extra.filter(item=>!item.complementContinuation).flatMap(item=>item.forecastLines).join(''),
+        forecasts.map(entry=>`D01 prev.: ${entry.value} | ${entry.name}`).join(''));
+    assert.equal(extra.flatMap(item=>item.complementRuns || []).flat().map(run=>run.text).join(''),'Comp1: '+value);
+    assert.equal(extra.filter(item=>!item.continuation).length,1);
 });
 
 test('previsões usam o vínculo completo e a prioridade de envio ao cliente do Raio X',()=>{
