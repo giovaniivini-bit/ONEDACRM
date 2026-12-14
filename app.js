@@ -10925,6 +10925,31 @@
             `).join('');
         };
 
+        const labelGroupProducts = costs ? api.filterBySectors(
+            api.filterByDeliveries(api.filterByPrograms(labelBaseProducts, selectedPrograms, !programUnavailable), selectedDeliveries),
+            selectedSectors
+        ) : products;
+        const labelGroups = labelUnavailable ? [] : api.getLabelGroups(labelGroupProducts);
+        const labelsForGroup = group => group.prefix ? group.labels : [''];
+        const renderLabelGroup = group => {
+            const tag = costs ? 'button' : 'article';
+            const groupLabels = labelsForGroup(group);
+            const selected = selectedLabels.length === groupLabels.length && groupLabels.every(label => selectedLabels.includes(label));
+            const percent = (group.count * 100 / labelGroupProducts.length).toLocaleString('pt-BR', {
+                minimumFractionDigits: 1, maximumFractionDigits: 1
+            });
+            return `<${tag} class="prog-feira-label-group" data-label-group="${escapeHtml(group.prefix)}"
+                ${costs ? `type="button" aria-pressed="${selected}"` : ''} title="${escapeHtml(group.labels.join(', ') || 'Produtos sem etiqueta')}">
+                <span>${escapeHtml(group.prefix || 'Sem etiqueta')}</span><strong>${formatNumber(group.count)}</strong>
+                <small>${group.count === 1 ? 'produto' : 'produtos'} · <b>${percent}%</b> do total</small>
+            </${tag}>`;
+        };
+        const labelGroupSection = labelUnavailable ? '' : `<section class="prog-feira-label-groups" aria-label="Produtos por grupo de etiqueta">
+            <header><strong>Produtos por grupo de etiqueta</strong><span>${labelGroupProducts.length} ${labelGroupProducts.length === 1 ? 'produto' : 'produtos'}${costs ? '' : ' no filtro'}</span></header>
+            <div class="prog-feira-label-group-grid">${labelGroups.map(renderLabelGroup).join('') || '<p>Nenhum produto nos filtros atuais.</p>'}</div>
+            <small>${costs ? 'Clique em um grupo para selecionar suas etiquetas. Os totais consideram os demais filtros.' : 'Contagem por prefixo de duas posições. Percentuais sobre o total filtrado. Cada produto conta uma vez por grupo; grupos podem se sobrepor.'}</small>
+        </section>`;
+
         container.innerHTML = `
             <section class="prog-feira-view ${costs ? 'custos-view' : ''} ${filters.imagesOnly ? 'prog-feira-images-only' : ''}">
                 <div class="module-view-header prog-feira-header">
@@ -10973,6 +10998,7 @@
                     ${((costs && filters.fimPeriod !== '60') || filters.trimForecast!=='all' || selectedDeliveries.length || filters.stylist !== 'all' || selectedSectors.length || Object.values(parallelFilters).some(value => value !== 'all') || selectedPrograms.length || selectedLabels.length || search) ? '<button class="filter-clear-btn" onclick="window.crmClearProgFeiraFilters()"><i class="fa-solid fa-xmark"></i> Limpar</button>' : ''}
                 </div>
 
+                ${costs ? labelGroupSection : ''}
                 <fieldset class="prog-feira-label-filter prog-feira-program-filter">
                     <legend>Etiquetas <small>Selecione uma ou mais opções</small></legend>
                     ${labelUnavailable ? '<p role="status">Etiquetas indisponíveis neste cache. Atualize a planilha para carregar a coluna Etiqueta.</p>' : ''}
@@ -10990,11 +11016,7 @@
                     <button type="button" class="filter-chip ${!selectedDeliveries.length?'active':''}" data-prog-delivery-all onclick="window.crmClearProgFeiraDeliveries()">Todas (${deliveryCandidates.length})</button>
                     ${deliveryOptions.map(option=>`<label class="prog-feira-program-option ${selectedDeliveries.includes(option.value)?'active':''}"><input type="checkbox" data-prog-delivery value="${escapeHtml(option.value)}" ${selectedDeliveries.includes(option.value)?'checked':''} onchange="window.crmToggleProgFeiraDelivery(this.value)"><span>${escapeHtml(option.label)}</span><small>(${option.count})</small></label>`).join('')}
                 </fieldset>
-                ${labelUnavailable ? '' : `<section class="prog-feira-label-groups" aria-label="Produtos por grupo de etiqueta">
-                    <header><strong>Produtos por grupo de etiqueta</strong><span>${products.length} ${products.length === 1 ? 'produto no filtro' : 'produtos no filtro'}</span></header>
-                    <div class="prog-feira-label-group-grid">${api.getLabelGroups(products).map(group => `<article class="prog-feira-label-group" data-label-group="${escapeHtml(group.prefix)}" title="${escapeHtml(group.labels.join(', ') || 'Produtos sem etiqueta')}"><span>${escapeHtml(group.prefix || 'Sem etiqueta')}</span><strong>${formatNumber(group.count)}</strong><small>${group.count === 1 ? 'produto' : 'produtos'} · <b>${(products.length ? group.count * 100 / products.length : 0).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%</b> do total</small></article>`).join('') || '<p>Nenhum produto nos filtros atuais.</p>'}</div>
-                    <small>Contagem por prefixo de duas posições. Percentuais sobre o total filtrado. Cada produto conta uma vez por grupo; grupos podem se sobrepor.</small>
-                </section>`}
+                ${costs ? '' : labelGroupSection}
                 <p class="prog-feira-program-selection">Programação: ${programUnavailable ? 'indisponível (filtro suspenso)' : selectedPrograms.length ? selectedPrograms.map(value => escapeHtml(value || 'VAZIO / Sem programação')).join(' + ') : 'Todas'} • ${products.length} de ${allProducts.length} referências${filters.stylist!=='all'?' • Estilista responsável: '+window.CRMProductStylist.label(filters.stylist):''}${parallelSummary ? ' • ' + escapeHtml(parallelSummary) : ''}${labelSummary ? ' • ' + escapeHtml(labelSummary) : ''}${deliverySummary ? ' • ' + escapeHtml(deliverySummary) : ''}${trimForecastSummary?' • '+escapeHtml(trimForecastSummary):''}${trimForecastSummary&&!trimForecastAvailable?' (filtro suspenso: fonte de aviamentos indisponível)':''}</p>
 
                 <div class="prog-feira-legend">
@@ -11013,6 +11035,17 @@
                 `}
             </section>
         `;
+
+        container.querySelectorAll('button[data-label-group]').forEach(button => {
+            button.addEventListener('click', () => {
+                const prefix = button.dataset.labelGroup;
+                const group = labelGroups.find(item => item.prefix === prefix);
+                filters.labels = labelsForGroup(group);
+                renderActiveView();
+                [...container.querySelectorAll('button[data-label-group]')]
+                    .find(item => item.dataset.labelGroup === prefix)?.focus({ preventScroll: true });
+            });
+        });
 
         container.querySelectorAll('.js-prog-feira-image').forEach(image => {
             image.addEventListener('error', () => {

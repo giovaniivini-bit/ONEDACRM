@@ -6265,6 +6265,9 @@ body.light-mode .prog-feira-parallel-item strong { color:#991b1b; background:#fe
 .prog-feira-label-groups > header > span, .prog-feira-label-groups > small { color:var(--text-secondary); font-size:10px; }
 .prog-feira-label-group-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(90px,1fr)); gap:8px; margin-bottom:8px; }
 .prog-feira-label-group { display:grid; grid-template-columns:1fr auto; gap:3px 8px; align-items:center; padding:10px; border:1px solid var(--border-color); border-radius:7px; background:rgba(14,165,233,.07); }
+button.prog-feira-label-group { cursor:pointer; text-align:left; font:inherit; }
+button.prog-feira-label-group:hover, button.prog-feira-label-group[aria-pressed="true"] { border-color:#38bdf8; background:rgba(14,165,233,.16); }
+button.prog-feira-label-group:focus-visible { outline:2px solid #38bdf8; outline-offset:2px; }
 .prog-feira-label-group > span { color:var(--text-primary); font-size:13px; font-weight:800; }
 .prog-feira-label-group > strong { color:#38bdf8; font:800 24px/1 'Outfit',sans-serif; }
 .prog-feira-label-group > small { grid-column:1/-1; color:var(--text-secondary); font-size:10px; }

@@ -1,5 +1,12 @@
 # Estado atual — Oneda CRM
 
+## Atalho por grupo de etiqueta em Custos (14/12/2026)
+
+Os grupos aparecem acima do filtro Etiquetas. Selecionar um grupo substitui
+as etiquetas marcadas pelas disponíveis naquele prefixo, respeitando os demais
+filtros. A lista de grupos permanece disponível após a seleção para permitir
+a troca direta. Todas limpa o filtro de etiquetas.
+
 ## Análise do setor FIM e imagens (14/12/2026)
 
 A tela Custos limita FIM a 60 dias por padrão, com opções de 90, 120, 180
