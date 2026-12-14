@@ -68,7 +68,7 @@
         corteSelectedWeek: '',
         costuraSelectedWeek: '',
         progFeira: { ...defaultProgFilters(), imagesOnly: false },
-        custos: { ...defaultProgFilters(), imagesOnly: false },
+        custos: { ...defaultProgFilters(), imagesOnly: false, fimPeriod: '60' },
         progCQExternalData: null,
         progCQFilters: { part: 'all', sectors: [], mesh: 'all', trims: 'all', purchaseOrder: 'all', weeks: [] },
         rotativosActiveTab: 'drive',
@@ -1368,7 +1368,8 @@
             progFeira: state.progFeiraExternalData?.records || []
         }, {
             checkImage: (codigo, op) => Boolean(getProductImage(codigo, op).hasImage),
-            buildProgProducts: window.CRMProgFeira?.buildProducts
+            buildProgProducts: window.CRMProgFeira?.buildProducts,
+            buildCostProducts: window.CRMProgFeira?.buildCostProducts
         });
     }
 
@@ -1841,7 +1842,7 @@
 
         const bMissingImages = document.getElementById('badge-missing-images');
         if (bMissingImages) {
-            bMissingImages.textContent = getImageCoverageProducts().filter(product => !product.hasImage).length;
+            bMissingImages.textContent = filterImageCoverageScope(getImageCoverageProducts(), 'missing').filter(product => !product.hasImage).length;
         }
 
         recalculateAlerts();
@@ -10828,7 +10829,9 @@
             return rows.length?`<div class="prog-feira-trim-lines" aria-label="Aviamentos pendentes na planilha">${rows.map(row=>`<div class="prog-feira-trim-item" title="Fornecedor / Descrição / Solicitado / Previsão"><strong>AVIAMENTO:</strong> ${[row.supplier,row.description,row.requested,row.forecast].map(value=>escapeHtml(value || '—')).join(' / ')}</div>`).join('')}</div>`:'';
         };
 
-        const allProducts = (costs ? api.buildCostProducts : api.buildProducts)(source.records || []);
+        const allProducts = costs
+            ? api.filterCostFimPeriod(api.buildCostProducts(source.records || []), filters.fimPeriod)
+            : api.buildProducts(source.records || []);
         const trimForecastAvailable=Array.isArray(state.aviamentosExternalData?.records);
         const forecastProducts=api.filterByTrimForecast(allProducts,trimForecastAvailable?trimPendingIndex:null,filters.trimForecast);
         const trimForecastSummary=filters.trimForecast==='with'?'Aviamentos: com previsão':filters.trimForecast==='without'?'Aviamentos: sem previsão':'';
@@ -10916,7 +10919,7 @@
             }
             return pages.map((items, pageIndex) => `
                 <section class="prog-feira-sector prog-feira-print-page" data-sector="${escapeHtml(group.sector)}">
-                    <header><div><strong>${escapeHtml(group.sector)}</strong><span>${escapeHtml(group.label)}${pageIndex ? ' • continuação' : ''}</span><small class="prog-feira-print-filter-summary">Programação: ${selectedPrograms.length ? selectedPrograms.map(value => escapeHtml(value || 'VAZIO')).join(' + ') : 'Todas'}${filters.stylist!=='all'?' • Estilista responsável: '+window.CRMProductStylist.label(filters.stylist):''}${parallelSummary ? ' • ' + escapeHtml(parallelSummary) : ''}${labelSummary ? ' • ' + escapeHtml(labelSummary) : ''}${deliverySummary ? ' • ' + escapeHtml(deliverySummary) : ''}${trimForecastSummary?' • '+escapeHtml(trimForecastSummary):''}${trimForecastSummary&&!trimForecastAvailable?' (filtro suspenso: fonte indisponível)':''}</small></div><em>${group.items.length} ${group.items.length === 1 ? 'referência' : 'referências'} • ${allProducts.length ? ((group.items.length / allProducts.length) * 100).toFixed(1).replace('.', ',') : '0'}%</em></header>
+                    <header><div><strong>${escapeHtml(group.sector)}</strong><span>${escapeHtml(group.label)}${pageIndex ? ' • continuação' : ''}</span><small class="prog-feira-print-filter-summary">Programação: ${selectedPrograms.length ? selectedPrograms.map(value => escapeHtml(value || 'VAZIO')).join(' + ') : 'Todas'}${filters.stylist!=='all'?' • Estilista responsável: '+window.CRMProductStylist.label(filters.stylist):''}${parallelSummary ? ' • ' + escapeHtml(parallelSummary) : ''}${labelSummary ? ' • ' + escapeHtml(labelSummary) : ''}${deliverySummary ? ' • ' + escapeHtml(deliverySummary) : ''}${trimForecastSummary?' • '+escapeHtml(trimForecastSummary):''}${trimForecastSummary&&!trimForecastAvailable?' (filtro suspenso: fonte indisponível)':''}${costs && group.sector === 'FIM' ? ` • FIM: ${filters.fimPeriod === 'all' ? 'todos os dias' : `até ${filters.fimPeriod} dias`}` : ''}</small></div><em>${group.items.length} ${group.items.length === 1 ? 'referência' : 'referências'} • ${allProducts.length ? ((group.items.length / allProducts.length) * 100).toFixed(1).replace('.', ',') : '0'}%</em></header>
                     <div class="prog-feira-grid">${items.map(renderProductCard).join('')}</div>
                 </section>
             `).join('');
@@ -10946,6 +10949,10 @@
                 <section class="prog-feira-distribution" aria-label="Distribuição dos produtos por setor">
                     <header><h3>Produtos por setor</h3><span>${distributionProducts.length} referências • quantidade e participação por setor</span></header>
                     <p>Considera programação, busca, cor, ting. caseiro e custo. Clique nos flags para combinar um ou mais setores.</p>
+                    ${costs ? `<label class="prog-feira-parallel-filter custos-fim-period"><span>Tempo de análise · Setor FIM</span>
+                        <select data-custos-fim-period onchange="window.crmSetCustosFimPeriod(this.value)">
+                            ${api.FIM_PERIODS.map(period => `<option value="${period}" ${filters.fimPeriod === period ? 'selected' : ''}>${period === 'all' ? 'Todos os dias' : `Até ${period} dias`}</option>`).join('')}
+                        </select></label>` : ''}
                     <div class="prog-feira-chart-scroll">
                     <div class="prog-feira-chart-axis" aria-hidden="true"><span>${chartMax}</span><span>${chartMax / 2}</span><span>0</span></div>
                     <div class="prog-feira-flow" style="--sector-columns:${distribution.length}" aria-label="${costs ? 'Fluxo de custos' : 'Fluxo de desenvolvimento de amostras'}">
@@ -10963,7 +10970,7 @@
                     <div class="prog-feira-sector-selection" role="status"><strong>Setores:</strong><span>${selectedSectors.length ? selectedSectors.map(escapeHtml).join(', ') : 'Todos'}</span>${selectedSectors.length ? '<button type="button" onclick="window.crmFilterProgFeiraSector(\'all\')">Mostrar todos</button>' : ''}</div>
                     <label class="prog-feira-parallel-filter"><span>Estilista responsável</span><select data-prog-stylist aria-label="Estilista responsável" onchange="window.crmFilterProgFeiraStylist(this.value)">${[['all','Todos'],...window.CRMProductStylist.OPTIONS].map(([value,label])=>`<option value="${value}" ${filters.stylist===value?'selected':''}>${label}</option>`).join('')}</select></label>
                     ${['color','ting','cost'].map(renderParallelFilter).join('')}
-                    ${(filters.trimForecast!=='all' || selectedDeliveries.length || filters.stylist !== 'all' || selectedSectors.length || Object.values(parallelFilters).some(value => value !== 'all') || selectedPrograms.length || selectedLabels.length || search) ? '<button class="filter-clear-btn" onclick="window.crmClearProgFeiraFilters()"><i class="fa-solid fa-xmark"></i> Limpar</button>' : ''}
+                    ${((costs && filters.fimPeriod !== '60') || filters.trimForecast!=='all' || selectedDeliveries.length || filters.stylist !== 'all' || selectedSectors.length || Object.values(parallelFilters).some(value => value !== 'all') || selectedPrograms.length || selectedLabels.length || search) ? '<button class="filter-clear-btn" onclick="window.crmClearProgFeiraFilters()"><i class="fa-solid fa-xmark"></i> Limpar</button>' : ''}
                 </div>
 
                 <fieldset class="prog-feira-label-filter prog-feira-program-filter">
@@ -12054,6 +12061,10 @@
         `;
     }
 
+    function filterImageCoverageScope(products, tab) {
+        return products.filter(product => Boolean(product.onlyFim) === (tab === 'fim'));
+    }
+
     function filterImageCoverageProducts(products, query) {
         const search = String(query || '').toLowerCase().trim();
         return products.filter(product => !search || [product.codigo, product.descricao, product.cliente, product.marca, ...product.ops, ...product.setores]
@@ -12061,7 +12072,11 @@
     }
 
     function renderMissingImagesView(container) {
-        const products = getImageCoverageProducts();
+        const allProducts = getImageCoverageProducts();
+        const regularProducts = filterImageCoverageScope(allProducts, 'missing');
+        const fimProducts = filterImageCoverageScope(allProducts, 'fim');
+        const showingFim = state.missingImagesTab === 'fim';
+        const products = showingFim ? fimProducts : regularProducts;
         const missingProducts = products.filter(product => !product.hasImage);
         const showingAllImages = state.missingImagesTab === 'all';
         const sourceProducts = showingAllImages ? products : missingProducts;
@@ -12110,7 +12125,7 @@
                 <div class="kpi-card amber">
                     <div class="kpi-header"><span class="kpi-label">Sem imagem</span><div class="kpi-icon"><i class="fa-solid fa-triangle-exclamation"></i></div></div>
                     <div class="kpi-value">${formatNumber(missingProducts.length)}</div>
-                    <div class="kpi-footer"><span>Precisam de arquivo no Drive</span></div>
+                    <div class="kpi-footer"><span>${showingFim ? 'Imagens opcionais do setor FIM' : 'Precisam de arquivo no Drive'}</span></div>
                 </div>
                 <div class="kpi-card purple">
                     <div class="kpi-header"><span class="kpi-label">Cobertura</span><div class="kpi-icon"><i class="fa-solid fa-chart-pie"></i></div></div>
@@ -12120,25 +12135,29 @@
             </div>
 
             <div class="alerts-tabs missing-images-tabs">
-                <button class="${showingAllImages ? '' : 'active'}" onclick="window.crmSetMissingImagesTab('missing')">
+                <button class="${!showingAllImages && !showingFim ? 'active' : ''}" onclick="window.crmSetMissingImagesTab('missing')">
                     <i class="fa-solid fa-triangle-exclamation"></i> Imagens Ausentes
-                    <span class="badge badge-amber">${missingProducts.length}</span>
+                    <span class="badge badge-amber">${regularProducts.filter(product => !product.hasImage).length}</span>
                 </button>
                 <button class="${showingAllImages ? 'active' : ''}" onclick="window.crmSetMissingImagesTab('all')">
                     <i class="fa-solid fa-images"></i> Imagens Totais do App
-                    <span class="badge badge-cyan">${products.length}</span>
+                    <span class="badge badge-cyan">${regularProducts.length}</span>
+                </button>
+                <button class="${showingFim ? 'active' : ''}" onclick="window.crmSetMissingImagesTab('fim')">
+                    <i class="fa-solid fa-flag-checkered"></i> Setor FIM
+                    <span class="badge badge-amber">${fimProducts.filter(product => !product.hasImage).length}</span>
                 </button>
             </div>
 
             <div class="table-card" style="border-top: 3px solid ${showingAllImages ? '#0ea5e9' : '#f59e0b'};">
                 <div class="table-toolbar" style="gap: 14px; flex-wrap: wrap;">
                     <div class="table-title-group">
-                        <h3 class="table-title"><i class="fa-solid ${showingAllImages ? 'fa-photo-film' : 'fa-list-check'}" style="color: ${showingAllImages ? '#38bdf8' : '#fbbf24'};"></i> ${showingAllImages ? 'Todas as imagens necessárias no app' : 'Produtos aguardando imagem'}</h3>
+                        <h3 class="table-title"><i class="fa-solid ${showingAllImages ? 'fa-photo-film' : 'fa-list-check'}" style="color: ${showingAllImages ? '#38bdf8' : '#fbbf24'};"></i> ${showingAllImages ? 'Todas as imagens necessárias no app' : showingFim ? 'Imagens ausentes do setor FIM' : 'Produtos aguardando imagem'}</h3>
                         <span class="badge ${showingAllImages ? 'badge-cyan' : 'badge-amber'}">${visibleProducts.length} de ${sourceProducts.length}</span>
                     </div>
                     <div class="s13-search-box" style="min-width: min(100%, 340px);">
                         <i class="fa-solid fa-magnifying-glass"></i>
-                        <input type="text" placeholder="Buscar código, OP, cliente, marca ou setor..." value="${escapeHtml(state.missingImagesSearch)}" oninput="window.crmSearchMissingImages(this.value)">
+                        <input type="text" data-image-coverage-search placeholder="Buscar código, OP, cliente, marca ou setor..." value="${escapeHtml(state.missingImagesSearch)}" oninput="window.crmSearchMissingImages(this.value)">
                         ${query ? '<button class="search-clear-btn" onclick="window.crmSearchMissingImages(\'\')" title="Limpar busca">&times;</button>' : ''}
                     </div>
                 </div>
@@ -13186,6 +13205,12 @@
         renderActiveView();
     };
 
+    window.crmSetCustosFimPeriod = period => {
+        if (!window.CRMProgFeira.FIM_PERIODS.includes(period)) return;
+        state.custos.fimPeriod = period;
+        renderActiveView();
+    };
+
     window.crmClearProgFeiraFilters = () => {
         const filters = activeProgFilters();
         state.filters.search = '';
@@ -13194,6 +13219,7 @@
         const clearSearch = document.getElementById('clearSearchBtn');
         if (clearSearch) clearSearch.style.display = 'none';
         Object.assign(filters, defaultProgFilters());
+        if (state.activeSubmodule === 'custos') filters.fimPeriod = '60';
         applyFiltersAndRender();
     };
 
@@ -13590,12 +13616,19 @@
     };
 
     window.crmSearchMissingImages = (query) => {
+        const input = document.querySelector('[data-image-coverage-search]');
+        const position = input === document.activeElement ? input?.selectionStart : null;
         state.missingImagesSearch = String(query || '');
         renderActiveView();
+        if (position != null) {
+            const search = document.querySelector('[data-image-coverage-search]');
+            search?.focus({ preventScroll: true });
+            search?.setSelectionRange(position, position);
+        }
     };
 
     window.crmSetMissingImagesTab = (tab) => {
-        state.missingImagesTab = tab === 'all' ? 'all' : 'missing';
+        state.missingImagesTab = ['all', 'fim'].includes(tab) ? tab : 'missing';
         state.missingImagesSearch = '';
         renderActiveView();
     };
@@ -13637,7 +13670,7 @@
     }
 
     window.crmCopyAllImageFilenames = (missingOnly = false) => {
-        const products = getImageCoverageProducts();
+        const products = filterImageCoverageScope(getImageCoverageProducts(), state.missingImagesTab);
         const productsToCopy = missingOnly ? filterImageCoverageProducts(products.filter(product => !product.hasImage), state.missingImagesSearch) : products;
         const filenames = [...new Set(productsToCopy.map(product => `${product.imageCode || product.codigo}.jpg`))];
         if (!filenames.length) {
@@ -13648,7 +13681,7 @@
     };
 
     window.crmExportMissingImagesCSV = () => {
-        const missingProducts = getImageCoverageProducts().filter(product => !product.hasImage);
+        const missingProducts = filterImageCoverageScope(getImageCoverageProducts(), state.missingImagesTab).filter(product => !product.hasImage);
         if (!missingProducts.length) {
             showNotification('Não existem produtos sem imagem para exportar.', 'info', 'Imagens Completas');
             return;
@@ -13676,7 +13709,7 @@
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.download = `produtos-sem-imagem-${new Date().toISOString().slice(0, 10)}.csv`;
+        link.download = `produtos-sem-imagem${state.missingImagesTab === 'fim' ? '-setor-fim' : ''}-${new Date().toISOString().slice(0, 10)}.csv`;
         document.body.appendChild(link);
         link.click();
         link.remove();

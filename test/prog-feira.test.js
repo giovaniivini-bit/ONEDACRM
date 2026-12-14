@@ -62,6 +62,18 @@ test('Custos usa D6/D35 na ordem fixa e preserva referências sem atraso de amos
     assert.deepEqual(api.filterBySectors(products, ['FIM', 'PCO']).map(p => p.sector), ['PCO', 'FIM']);
 });
 
+test('período de análise restringe apenas o FIM e inclui o último dia de cada faixa', () => {
+    const { FIM_PERIODS, filterCostFimPeriod } = require('../prog-feira');
+    const products = [{ sector: 'CTO', daysInSector: 200 }, ...[0, 60, 61, 90, 91, 120, 121, 180, 181, null]
+        .map(daysInSector => ({ sector: 'FIM', daysInSector }))];
+    assert.deepEqual(FIM_PERIODS, ['60','90','120','180','all']);
+    assert.deepEqual(filterCostFimPeriod(products), products.slice(0, 3));
+    assert.deepEqual(filterCostFimPeriod(products, '90'), products.slice(0, 5));
+    assert.deepEqual(filterCostFimPeriod(products, '120'), products.slice(0, 7));
+    assert.deepEqual(filterCostFimPeriod(products, '180'), products.slice(0, 9));
+    assert.deepEqual(filterCostFimPeriod(products, 'all'), products);
+});
+
 test('calculates elapsed calendar days in the current sector safely', () => {
     const now = new Date(2026, 9, 5, 23, 30);
     assert.equal(calculateDaysInSector('02/10/2026', now), 3);

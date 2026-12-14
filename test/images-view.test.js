@@ -34,10 +34,10 @@ test('controle de imagens possui aba total, status e cópia de nomes esperados',
 test('copiar lista ausente respeita busca, preserva sufixos e mantém cópia total existente',()=>{
     const vm=require('node:vm');
     const app=fs.readFileSync(path.join(root,'app.js'),'utf8');
-    const helper=app.slice(app.indexOf('    function filterImageCoverageProducts('),app.indexOf('    function renderMissingImagesView('));
+    const helper=app.slice(app.indexOf('    function filterImageCoverageScope('),app.indexOf('    function renderMissingImagesView('));
     const handler=app.slice(app.indexOf('    window.crmCopyAllImageFilenames ='),app.indexOf('    window.crmExportMissingImagesCSV ='));
     const make=(codigo,hasImage)=>({codigo,imageCode:codigo,hasImage,ops:['10'],setores:['01B'],descricao:'Produto',cliente:'Oneda',marca:''});
-    const products=[make('01.00.0001A',false),make('01.00.0001B',true),make('01.00.0002',false)];
+    const products=[make('01.00.0001A',false),make('01.00.0001B',true),make('01.00.0002',false),{...make('01.00.0003',false),onlyFim:true}];
     let copied='';const notifications=[];
     const context={window:{},state:{missingImagesSearch:''},getImageCoverageProducts:()=>products,copyImageText:text=>{copied=text;},showNotification:(...args)=>notifications.push(args)};
     vm.runInNewContext(helper+handler,context);
@@ -45,6 +45,8 @@ test('copiar lista ausente respeita busca, preserva sufixos e mantém cópia tot
     context.state.missingImagesSearch='0001A';context.window.crmCopyAllImageFilenames(true);assert.equal(copied,'01.00.0001A.jpg');
     context.window.crmCopyAllImageFilenames();assert.equal(copied,'01.00.0001A.jpg\n01.00.0001B.jpg\n01.00.0002.jpg');
     context.state.missingImagesSearch='INEXISTENTE';copied='';context.window.crmCopyAllImageFilenames(true);assert.equal(copied,'');assert.ok(notifications.length);
+    context.state.missingImagesTab='fim';context.state.missingImagesSearch='';
+    context.window.crmCopyAllImageFilenames(true);assert.equal(copied,'01.00.0003.jpg');
 });
 
 test('horário do índice atualiza mesmo quando o mapa de imagens permanece igual', async () => {

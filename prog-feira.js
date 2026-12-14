@@ -110,6 +110,7 @@
     ];
 
     const COST_FLOW = Object.entries(PARALLEL_COST_STATES).map(([code,label], index) => ({ code, label, order: index + 1 }));
+    const FIM_PERIODS = Object.freeze(['60', '90', '120', '180', 'all']);
     const COST_BY_CODE = new Map(COST_FLOW.map(step => [step.code, step]));
 
     function sourceField(record, name) {
@@ -241,6 +242,13 @@
                 tingInfo: TINGIMENTO[parallel.ting] || { label: 'Não informado', color: '#64748b' },
                 isDes: parallel.pending.some(item => item.part === 'D6' && item.sector === 'DES'), sourceFormat: 'parallel' };
         });
+    }
+
+    function filterCostFimPeriod(products, period = '60') {
+        if (period === 'all') return products;
+        const limit = FIM_PERIODS.includes(period) ? Number(period) : 60;
+        return products.filter(product => product.sector !== 'FIM' ||
+            (Number.isFinite(product.daysInSector) && product.daysInSector <= limit));
     }
 
     function buildCostProducts(records, now = new Date()) {
@@ -462,5 +470,5 @@
         })).sort((a, b) => a.order - b.order);
     }
 
-    return { COST_FLOW, buildCostProducts, filterByTrimForecast,buildTrimPendingIndex,deliveryKey,deliveryLabel,getDeliveryOptions,filterByDeliveries,getLabelGroups, normalizeLabel, labelValues, getLabelOptions, filterByLabels, PARALLEL_FILTERS, filterByParallelSectors, getParallelFilterOptions, normalizeSourceRecords, sourceField, getSectorDistribution, normalizeSectorSelection, toggleSectorSelection, filterBySectors, normalizeProgram, getProgramOptions, filterByPrograms, FLOW, TINGIMENTO, normalizeSector, parseDelivery, parseMovementDate, calculateDaysInSector, buildProducts, groupBySector };
+    return { COST_FLOW, FIM_PERIODS, buildCostProducts, filterCostFimPeriod, filterByTrimForecast,buildTrimPendingIndex,deliveryKey,deliveryLabel,getDeliveryOptions,filterByDeliveries,getLabelGroups, normalizeLabel, labelValues, getLabelOptions, filterByLabels, PARALLEL_FILTERS, filterByParallelSectors, getParallelFilterOptions, normalizeSourceRecords, sourceField, getSectorDistribution, normalizeSectorSelection, toggleSectorSelection, filterBySectors, normalizeProgram, getProgramOptions, filterByPrograms, FLOW, TINGIMENTO, normalizeSector, parseDelivery, parseMovementDate, calculateDaysInSector, buildProducts, groupBySector };
 });

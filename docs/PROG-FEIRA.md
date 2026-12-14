@@ -1,5 +1,16 @@
 # Prog Feira — partes e fluxos
 
+## Análise do setor FIM e imagens (14/12/2026)
+
+A tela Custos limita FIM a 60 dias por padrão, com opções de 90, 120, 180
+e todos os dias. O corte usa a permanência no D6/D35 e vale para o gráfico,
+os cards e a impressão. Registros sem data válida aparecem em Todos os dias.
+
+Imagens ausentes tem uma aba Setor FIM com as imagens de uso exclusivo das
+referências finalizadas. Imagens que também faltam em uma fonte ativa permanecem
+nas abas gerais. Uma foto específica da OF ativa não cobre outra OF em FIM. A busca, a cópia e a exportação usam o escopo da aba.
+A aba FIM consulta todas as referências finalizadas da fonte.
+
 ## Custos (14/12/2026)
 
 A tela Custos fica em Estilo Amostras e reutiliza cards, filtros, sincronização

@@ -57,11 +57,11 @@
         const products = new Map();
         const checkImage = typeof options.checkImage === 'function' ? options.checkImage : () => false;
 
-        const register = ({ code, imageCode, description, client, brand, sector, op }) => {
+        const register = ({ code, imageCode, description, client, brand, sector, op, onlyFim = false }) => {
             const codigo = text(code);
             const requiredImageCode = text(imageCode) || codigo;
             if (!codigo || ['—', '-', 'N/A'].includes(codigo.toUpperCase())) return;
-            const key = `${codigo.toUpperCase()}|${requiredImageCode.toUpperCase()}`;
+            const key = `${onlyFim ? 'FIM|' : ''}${codigo.toUpperCase()}|${requiredImageCode.toUpperCase()}`;
             if (!products.has(key)) {
                 products.set(key, {
                     codigo,
@@ -71,7 +71,8 @@
                     marca: text(brand) || 'Não informada',
                     setores: new Set(),
                     ops: new Set(),
-                    hasImage: false
+                    hasImage: false,
+                    onlyFim
                 });
             }
             const product = products.get(key);
@@ -131,6 +132,23 @@
             sector: `${item.sector || '—'} (Prog Feira)`,
             op: item.numero
         }));
+
+        const costs = typeof options.buildCostProducts === 'function' ? options.buildCostProducts(sources.progFeira || []) : [];
+        const registerCost = (item, onlyFim) => register({
+            code: item.codigo,
+            imageCode: item.imageCode || item.codigo,
+            description: `Custos: ${item.sectorLabel || item.sector}`,
+            client: item.customerProgram || 'Custos',
+            brand: 'Custos',
+            sector: `${item.sector} (Custos)`,
+            op: item.numero,
+            onlyFim
+        });
+        costs.filter(item => item.sector !== 'FIM').forEach(item => registerCost(item, false));
+        const missingElsewhere = new Set([...products.values()].filter(product => !product.hasImage)
+            .map(product => normalizeImageIdentity(product.imageCode)));
+        costs.filter(item => item.sector === 'FIM' && !missingElsewhere.has(normalizeImageIdentity(item.imageCode || item.codigo)))
+            .forEach(item => registerCost(item, true));
 
         return Array.from(products.values()).map(product => ({
             ...product,

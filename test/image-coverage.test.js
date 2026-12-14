@@ -111,3 +111,31 @@ test('deduplicates the same product and image requirement across sources', () =>
     assert.deepEqual(products[0].ops, ['1', '2', '3']);
     assert.equal(products[0].hasImage, true);
 });
+
+test('isola as imagens exclusivas de FIM e mantém necessidades ativas de qualquer origem', () => {
+    const cost = (codigo, sector, numero) => ({ codigo, sector, numero });
+    const products = buildImageCoverageProducts({
+        main: [{ codigo: '01.00.0001', op: '1', setor: '13' }],
+        cq: [{ CODIGO: '01.00.0004' }]
+    }, { buildCostProducts: () => [
+        cost('01.00.0001', 'FIM', '2'), cost('01.00.0002', 'FIM', '3'),
+        cost('01.00.0002', 'FIM', '4'), cost('01.00.0003', 'FIM', '5'),
+        cost('01.00.0003', 'CTO', '6'), cost('01.00.0004', 'FIM', '7'),
+        cost('01.00.0001A', 'FIM', '8')
+    ], checkImage: code => code === '01.00.0002' });
+    assert.deepEqual(products.filter(p => p.onlyFim).map(p => p.codigo), ['01.00.0001A','01.00.0002']);
+    assert.deepEqual(products.find(p => p.codigo === '01.00.0002').ops, ['3','4']);
+    assert.equal(products.find(p => p.codigo === '01.00.0002').hasImage, true);
+    assert.deepEqual(products.find(p => p.codigo === '01.00.0003').setores, ['CTO (Custos)']);
+});
+
+test('FIM continua ausente quando somente a OF ativa tem uma foto própria', () => {
+    const codigo = '01.00.0001';
+    const products = buildImageCoverageProducts({ main: [{ codigo, op: '111', setor: '13' }] }, {
+        buildCostProducts: () => [{ codigo, numero: '222', sector: 'FIM' }],
+        checkImage: (_, op) => op === '111'
+    });
+    assert.deepEqual(products.map(p => [p.onlyFim, p.hasImage, p.ops]), [
+        [false, true, ['111']], [true, false, ['222']]
+    ]);
+});
