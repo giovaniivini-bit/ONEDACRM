@@ -139,3 +139,17 @@ test('FIM continua ausente quando somente a OF ativa tem uma foto própria', () 
         [false, true, ['111']], [true, false, ['222']]
     ]);
 });
+
+test('foto por OF em FIM não cobre outra OF finalizada com o mesmo código', () => {
+    const codigo = '01.00.0001';
+    const products = buildImageCoverageProducts({}, {
+        buildCostProducts: () => [
+            { codigo, numero: '111', sector: 'FIM' },
+            { codigo, numero: '222', sector: 'FIM' }
+        ],
+        checkImage: (code, op) => resolveImageEntry({ '111': { filename: '111.jpg' } }, code, op)
+    });
+    assert.equal(products.length, 1);
+    assert.deepEqual(products[0].ops, ['111','222']);
+    assert.equal(products[0].hasImage, false);
+});

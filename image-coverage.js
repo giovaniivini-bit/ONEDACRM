@@ -71,7 +71,7 @@
                     marca: text(brand) || 'Não informada',
                     setores: new Set(),
                     ops: new Set(),
-                    hasImage: false,
+                    hasImage: onlyFim,
                     onlyFim
                 });
             }
@@ -80,7 +80,11 @@
             if (op) product.ops.add(text(op));
             if (description && product.descricao === 'Sem descrição') product.descricao = text(description);
             if (client && product.cliente === 'Não informado') product.cliente = text(client);
-            if (!product.hasImage) product.hasImage = Boolean(checkImage(requiredImageCode, text(op)));
+            if (onlyFim) {
+                product.hasImage = product.hasImage && Boolean(checkImage(requiredImageCode, text(op)));
+            } else if (!product.hasImage) {
+                product.hasImage = Boolean(checkImage(requiredImageCode, text(op)));
+            }
         };
 
         (sources.main || []).forEach(item => register({
