@@ -221,10 +221,10 @@ function validateCalendarRecords(records) {
     return contentRows.filter(row => validRowSet.has(row) || limitOnlyRowSet.has(row));
 }
 
-const PROG_FEIRA_SOURCE_SCHEMA = 5;
+const PROG_FEIRA_SOURCE_SCHEMA = 6;
 const PROG_FEIRA_PUBLIC_FIELDS = [
     'NUMERO', 'CODIGO', 'IMG_PRODUTO', 'OP', 'SETOR', 'ORDEM',
-    'DT_SAIDA', 'TIPO', 'QTDE_PEND', 'ESTAMPAS', 'OBS',
+    'DT_SAIDA', 'TIPO', 'QTDE_PEND', 'ESTAMPAS', 'OBS', 'COMP1', 'COMP2',
     'SETOR_TING', 'SETOR_FLUXO_EM', 'FICHA', 'COD_CLIENTE', 'ETIQUETA', 'PARTE', 'FLUXO', 'COR', 'TAMANHO'
 ];
 
@@ -240,7 +240,7 @@ function sanitizeProgFeiraRecords(records) {
         throw new Error('A planilha Prog Feira não contém produtos atuais (TIPO 1) válidos');
     }
     return validRows.map(record => Object.fromEntries(
-        PROG_FEIRA_PUBLIC_FIELDS.map(field => [field, String((field === 'COD_CLIENTE' ? record.COD_CLIENTE ?? record['COD CLIENTE'] : record[field]) ?? '').trim()])
+        PROG_FEIRA_PUBLIC_FIELDS.map(field => [field, String((field === 'COD_CLIENTE' ? record.COD_CLIENTE ?? record['COD CLIENTE'] : field === 'COMP1' || field === 'COMP2' ? progFeira.sourceField(record, field) : record[field]) ?? '').trim()])
     ));
 }
 

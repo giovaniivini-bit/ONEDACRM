@@ -123,3 +123,17 @@ test('campo Produto busca apenas código, sem confundir OF ou descrição',()=>{
  assert.equal(follow.filterProductCode(ps,'0286').length,1);
  assert.equal(follow.filterProductCode(ps,'').length,2);
 });
+
+test('consulta observações de Custos por OF e produto, com zeros à esquerda apenas quando inequívocos', () => {
+    const { buildObservationLookup } = require('../follow-product');
+    const lookup = buildObservationLookup([
+        { op:'001', codigo:'ABC', raw:{ Comp1:'PP SAMPLE 25/11' } },
+        { op:'002', codigo:'ABC', raw:{ Comp2:'OF 002' } },
+        { op:'02', codigo:'ABC', raw:{ Comp2:'OF 02' } },
+        { op:'001', codigo:'ABCA', raw:{ Comp2:'Variante' } }
+    ]);
+    assert.deepEqual(lookup('1','abc').observation1, ['PP SAMPLE 25/11']);
+    assert.deepEqual(lookup('002','ABC').observation2, ['OF 002']);
+    assert.equal(lookup('2','ABC'),undefined);
+    assert.deepEqual(lookup('1','ABCA').observation2, ['Variante']);
+});

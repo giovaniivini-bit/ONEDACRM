@@ -110,6 +110,10 @@
     ];
 
     const COST_FLOW = Object.entries(PARALLEL_COST_STATES).map(([code,label], index) => ({ code, label, order: index + 1 }));
+    const COST_SAMPLE_COLORS = {
+        '01A':'late', '01B':'late', '1B2':'late', '02A':'late', '02E':'late', '02M':'late',
+        '01C':'ready', '01E':'ready', '1E2':'ready', '02C':'ready', '01F':'ready'
+    };
     const FIM_PERIODS = Object.freeze(['60', '90', '120', '180', 'all']);
     const COST_BY_CODE = new Map(COST_FLOW.map(step => [step.code, step]));
 
@@ -160,6 +164,7 @@
                 OP: normalizeSector(read('Setor')), SETOR: read('Desc Setor'),
                 ORDEM: read('Ord Setor'), DT_SAIDA: read('Data Saída'), TIPO: '1',
                 ETIQUETA: read('Etiqueta'), QTDE_PEND: read('Qtde Pend'), COR: read('Cor'), TAMANHO: read('Tamanho'),
+                COMP1: read('Comp1'), COMP2: read('Comp2'),
                 ESTAMPAS: [read('Comp1'), read('Comp2')].filter(Boolean).join(' • '),
                 OBS: [read('Obs'), read('Observação OF2')].filter(Boolean).join(' • '),
                 FICHA: read('Ficha'), COD_CLIENTE: read('Descrição2')
@@ -193,11 +198,24 @@
             }).sort((a,b) => bySector.get(sectorOf(a)).order - bySector.get(sectorOf(b)).order);
             if (!main.length) continue;
             const primary = { ...main[0] };
+            let costDetails = {};
             if (costs) {
-                const sample = rows.find(row => field(row, 'PARTE') === 'FE' && field(row, 'FLUXO') === 'D36' &&
+                const samples = rows.filter(row => field(row, 'PARTE') === 'FE' && field(row, 'FLUXO') === 'D36' &&
                     field(row, 'TIPO') === '1' && sectorOf(row) !== '01Z');
+                const sample = samples.filter(row => FLOW_BY_CODE.has(sectorOf(row)))
+                    .sort((a,b) => Number(quantityOf(b)>0) - Number(quantityOf(a)>0) ||
+                        FLOW_BY_CODE.get(sectorOf(a)).order - FLOW_BY_CODE.get(sectorOf(b)).order)[0];
+                const sampleSector = sectorOf(sample);
+                const sampleMovement = field(sample, 'DT_SAIDA');
+                const observations = name => [...new Set(rows.filter(row => field(row, 'TIPO') === '1')
+                    .map(row => sourceField(row, name)).filter(value => value && !/^[-—–]+$/.test(value)))];
+                costDetails = {
+                    sampleSector, sampleDays: calculateDaysInSector(sampleMovement, now),
+                    sampleTone: COST_SAMPLE_COLORS[sampleSector] || 'unknown',
+                    comp1: observations('COMP1'), comp2: observations('COMP2')
+                };
                 for (const name of ['FICHA','COD_CLIENTE','ETIQUETA','OBS','ESTAMPAS','IMG_PRODUTO']) {
-                    if (!field(primary,name)) primary[name] = field(sample,name);
+                    if (!field(primary,name)) primary[name] = field(samples[0],name);
                 }
                 primary.SETOR = field(primary,'SETOR') || bySector.get(sectorOf(primary)).label;
                 primary.ORDEM = bySector.get(sectorOf(primary)).order;
@@ -234,11 +252,14 @@
                 });
             }
             canonical.push({ ...primary, PARTE: '', FLUXO: '', QTDE_PEND: String([...dimensions.values()].reduce((a,b) => a+b, 0)), SETOR_TING: ting, SETOR_FLUXO_EM: costSector });
-            complements.set(key, { pending, missing, ting, tingDays, tingEntryDate, parallelSectors, labels: [...new Set([...main, primary].map(row => normalizeLabel(field(row, 'ETIQUETA'))).filter(Boolean))], mainSectors: [...new Set(main.map(row => normalizeSector(field(row, 'OP'))))] });
+            complements.set(key, { ...costDetails, pending, missing, ting, tingDays, tingEntryDate, parallelSectors, labels: [...new Set([...main, primary].map(row => normalizeLabel(field(row, 'ETIQUETA'))).filter(Boolean))], mainSectors: [...new Set(main.map(row => normalizeSector(field(row, 'OP'))))] });
         }
         return buildProducts(canonical, now).map(product => {
             const parallel = complements.get(product.key);
-            return { ...product, parallelPending: parallel.pending, labels: parallel.labels, parallelSectors: parallel.parallelSectors, missingParallel: parallel.missing, mainSectors: parallel.mainSectors, ting: parallel.ting, tingDays: parallel.tingDays, tingEntryDate: parallel.tingEntryDate,
+            return { ...product, ...(costs ? {
+                sampleSector: parallel.sampleSector, sampleDays: parallel.sampleDays,
+                sampleTone: parallel.sampleTone, comp1: parallel.comp1, comp2: parallel.comp2
+            } : {}), parallelPending: parallel.pending, labels: parallel.labels, parallelSectors: parallel.parallelSectors, missingParallel: parallel.missing, mainSectors: parallel.mainSectors, ting: parallel.ting, tingDays: parallel.tingDays, tingEntryDate: parallel.tingEntryDate,
                 tingInfo: TINGIMENTO[parallel.ting] || { label: 'Não informado', color: '#64748b' },
                 isDes: parallel.pending.some(item => item.part === 'D6' && item.sector === 'DES'), sourceFormat: 'parallel' };
         });

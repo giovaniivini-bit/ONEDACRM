@@ -375,3 +375,37 @@ test('previsões textuais preenchidas são preservadas; marcadores de ausência 
  const index=buildTrimPendingIndex([{PRODUTO:'A',PREVISÃO:'segunda-feira'},{PRODUTO:'B',PREVISÃO:'Não informada'},{PRODUTO:'C',PREVISÃO:'SEM PREVISÃO'}]);
  assert.deepEqual(filterByTrimForecast(['A','B','C'].map(codigo=>({codigo})),index,'with').map(p=>p.codigo),['A']);
 });
+
+test('Custos exibe permanência e cor por FE/D36 preservando os setores e dias do D35', () => {
+    const { buildCostProducts } = require('../prog-feira');
+    const red = ['01A','01B','1B2','02A','02E','02M'];
+    const green = ['01C','01E','1E2','02C','01F'];
+    const sectors = [...red,...green,'02B'];
+    const base = { TIPO:'1', CODIGO:'01.00.0001A', QTDE_PEND:'2' };
+    const rows = sectors.flatMap((OP,index) => {
+        const NUMERO = String(index+1);
+        return [
+            { ...base, NUMERO, OP:'DES', PARTE:'D6', FLUXO:'D35', DT_SAIDA:'10/12/2026', COMP1:'PP SAMPLE ENV 25/11' },
+            { ...base, NUMERO, OP, PARTE:'FE', FLUXO:'D36', QTDE_PEND: OP==='01F'?'0':'2', DT_SAIDA:'01/12/2026', COMP1:'PP SAMPLE ENV 25/11', COMP2:'Reenviar' },
+            { ...base, NUMERO, OP:'01A', PARTE:'FE', FLUXO:'D36', QTDE_PEND:'0', TIPO:'3', COMP2:'Histórico' },
+            { ...base, NUMERO, OP:'01B', CODIGO:'01.00.0001', PARTE:'FE', FLUXO:'D36', COMP2:'Outro código' }
+        ];
+    });
+    rows.push({ ...base, NUMERO:'99', OP:'FIM', PARTE:'D6', FLUXO:'D35', DT_SAIDA:'10/12/2026', QTDE_PEND:'0' });
+    const items = buildCostProducts(rows, new Date(2026,11,14));
+    for (const [index, sector] of sectors.entries()) {
+        const item = items.find(entry => entry.numero === String(index+1));
+        assert.equal(item.sector,'DES');
+        assert.equal(item.daysInSector,4);
+        assert.equal(item.sampleSector,sector);
+        assert.equal(item.sampleDays,13);
+        assert.equal(item.sampleTone,red.includes(sector)?'late':green.includes(sector)?'ready':'unknown');
+        assert.deepEqual(item.comp1,['PP SAMPLE ENV 25/11']);
+        assert.deepEqual(item.comp2,['Reenviar']);
+    }
+    const fim = items.find(item=>item.numero==='99');
+    assert.equal(fim.sector,'FIM');
+    assert.equal(fim.daysInSector,4);
+    assert.equal(fim.sampleSector,'');
+    assert.equal(fim.sampleDays,null);
+});

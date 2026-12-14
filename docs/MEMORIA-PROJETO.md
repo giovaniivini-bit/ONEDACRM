@@ -4,6 +4,15 @@ Registro consolidado em 12/10/2026 a partir desta conversa e dos documentos do c
 Não é transcrição integral. O código e a VPS devem ser verificados para confirmar o
 estado presente, especialmente após alterações realizadas por outros agentes.
 
+## Cards de Custos — FE/D36 e complementos (14/12/2026)
+
+Os cards mostram setor e dias da amostra em FE/D36, mantendo D43. O quadro D36
+fica vermelho em 01A, 01B, 1B2, 02A, 02E e 02M, e verde em 01C, 01E, 1E2, 02C e
+01F. A ordenação e o período de FIM continuam baseados no D6/D35. Os cards de
+Custos deixam de repetir as pendências e tarjas de custo e tinturaria. Comp1 e
+Comp2 usam a OF e o código completo, com destaque de PP SAMPLE e sua data
+conforme os relatórios automáticos. O cache do Prog Feira conserva os dois campos.
+
 ## Atalho por grupo de etiqueta em Custos (14/12/2026)
 
 Os grupos aparecem acima do filtro Etiquetas. Selecionar um grupo substitui

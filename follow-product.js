@@ -93,6 +93,23 @@
         return index;
     }
 
+    function buildObservationLookup(main) {
+        const index = buildObservationIndex(main);
+        const aliases = new Map();
+        for (const key of index.keys()) {
+            const [op, code] = JSON.parse(key);
+            if (!/^\d+$/.test(op)) continue;
+            const alias = keyOf(op.replace(/^0+(?=\d)/, ''), code);
+            aliases.set(alias, aliases.has(alias) ? null : key);
+        }
+        return (op, code) => {
+            const exact = index.get(keyOf(op, code));
+            if (exact || !/^\d+$/.test(text(op))) return exact;
+            const uniqueKey = aliases.get(keyOf(text(op).replace(/^0+(?=\d)/, ''), code));
+            return uniqueKey ? index.get(uniqueKey) : undefined;
+        };
+    }
+
     function build({ main = [], progFeira, colors, trims, rotativos } = {}) {
         const groups = groupSourceRows(main, progFeira);
         const sheets = { colorSheet: sheetIndex(colors), trimSheet: sheetIndex(trims), rotativosSheet: sheetIndex(rotativos) };
@@ -179,5 +196,5 @@
             return `<article class="follow-product-card" data-follow-key="${e(product.key)}">${cell('Semana', 'follow-week', `<strong>${show(product.weeks)}</strong>`)}${cell('Imagem', 'follow-product-photo', `<div class="follow-product-media">${photo}</div>`)}${cell('Produto / OF', 'follow-product-identity', identity)}${cell('Observações', 'follow-product-details', observations)}${cell('Cor / Aviamentos', 'follow-product-sheets', `${sheet('Cor', product.colorSheet)}${sheet('Aviamentos', product.trimSheet)}`)}${cell('Setores / Fluxos', 'follow-product-sectors', sectors)}${cell('Status', 'follow-product-status', status)}</article>`;
         }).join('')}</div>`;
     }
-    return { build, buildObservationIndex, filter, render, filterFixed, filterOptions, FILTER_FIELDS, filterProductCode };
+    return { build, buildObservationIndex, buildObservationLookup, filter, render, filterFixed, filterOptions, FILTER_FIELDS, filterProductCode };
 }));

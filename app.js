@@ -10823,7 +10823,21 @@
         }
 
         const trimPendingIndex=api.buildTrimPendingIndex(state.aviamentosExternalData?.records);
-        const visibleParallelPending=item=>(item.parallelPending || []).filter(p=>!['D01','X01'].includes(p.sector));
+        const visibleParallelPending=item=>(item.parallelPending || []).filter(p=>!['D01','X01'].includes(p.sector) &&
+            (!costs || !['D6','TF'].includes(p.part)));
+        const lookupObservations = costs ? window.CRMFollowProduct.buildObservationLookup(state.allData) : null;
+        const renderCostObservations = item => {
+            const main = lookupObservations(item.numero, item.codigo);
+            const complements = [['Comp1', item.comp1, main?.observation1], ['Comp2', item.comp2, main?.observation2]]
+                .flatMap(([label, fromSheet, fromMain]) => [...new Set([...(fromSheet || []), ...(fromMain || [])])]
+                    .map(value => ({ label, value })));
+            const report = window.CRMAutomaticReportGroups;
+            const lines = report.getComplementLines({ complements });
+            return lines.length ? `<div class="automatic-report-complements custos-complements">${lines.map(line =>
+                `<p>${report.getHighlightSegments(line).map(({ text, highlight }) => highlight
+                    ? `<span class="automatic-report-pp-highlight">${escapeHtml(text)}</span>` : escapeHtml(text)).join('')}</p>`
+            ).join('')}</div>` : '';
+        };
         const renderTrimPending=item=>{
             const rows=trimPendingIndex.get(String(item.codigo || '').trim().toUpperCase()) || [];
             return rows.length?`<div class="prog-feira-trim-lines" aria-label="Aviamentos pendentes na planilha">${rows.map(row=>`<div class="prog-feira-trim-item" title="Fornecedor / Descrição / Solicitado / Previsão"><strong>AVIAMENTO:</strong> ${[row.supplier,row.description,row.requested,row.forecast].map(value=>escapeHtml(value || '—')).join(' / ')}</div>`).join('')}</div>`:'';
@@ -10886,15 +10900,19 @@
             return `<img class="prog-feira-image js-prog-feira-image" src="${escapeHtml(info.thumbUrl)}" alt="Produto ${title}" loading="lazy" decoding="async" data-fallback-src="${escapeHtml(info.proxyUrl || '')}" data-large-url="${escapeHtml(info.largeUrl || info.thumbUrl)}" data-image-title="${title}" data-image-subtitle="${subtitle}" data-large-fallback="${escapeHtml(info.largeFallbackUrl || '')}">`;
         };
 
-        const renderProductCard = item => `
+        const renderProductCard = item => {
+            const days = costs ? item.sampleDays : item.daysInSector;
+            const sector = costs ? item.sampleSector : item.sector;
+            const tone = costs ? item.sampleTone : days == null ? 'unknown' : days > 2 ? 'late' : '';
+            return `
             <article class="prog-feira-card ${item.sourceFormat === 'parallel' ? 'prog-feira-parallel' : ''}" style="--ting-color:${item.tingInfo.color}">
                 <div class="prog-feira-card-top"><span>${escapeHtml(item.codigo)}</span><span>OP ${escapeHtml(item.numero || '—')}</span></div>
                 <div class="prog-feira-media">${renderImage(item)}<div class="prog-feira-delivery"><small>ENTREGA</small><strong>${escapeHtml(item.delivery || '—')}</strong></div></div>
                 <div class="prog-feira-compact-id"><strong>${escapeHtml(item.codigo)}</strong><span>OF ${escapeHtml(item.numero || '—')}</span></div>
                 <div class="prog-feira-card-body">
                     <div class="prog-feira-status-row"><span class="prog-feira-sector-badge">${escapeHtml(item.sector)} • ${escapeHtml(item.sectorLabel)}</span><span class="prog-feira-ting-badge" style="--ting-color:${item.tingInfo.color}">${item.ting ? escapeHtml(item.ting) + ' • ' : ''}${escapeHtml(item.tingInfo.label)}</span></div>
-                    <div class="prog-feira-time-grid" aria-label="Permanência nos fluxos ${flowCode} e D43">
-                        <div class="prog-feira-days prog-feira-time ${item.daysInSector == null ? 'unknown' : item.daysInSector > 2 ? 'late' : ''}" data-prog-duration="main"><span>${filters.imagesOnly ? flowCode : flowCode + ' · ' + escapeHtml(item.sector)}</span><strong>${item.daysInSector == null ? '—' : formatNumber(item.daysInSector)}</strong><small>${item.daysInSector == null ? 'Data não informada' : `${item.daysInSector === 1 ? 'dia' : 'dias'} no setor atual`}</small></div>
+                    <div class="prog-feira-time-grid" aria-label="Permanência nos fluxos D36 e D43">
+                        <div class="prog-feira-days prog-feira-time ${tone}" data-prog-duration="main"><span>${!costs && filters.imagesOnly ? 'D36' : 'D36 · ' + escapeHtml(sector || 'Sem registro')}</span><strong>${days == null ? '—' : formatNumber(days)}</strong><small>${!sector ? 'Setor não informado' : days == null ? 'Data não informada' : `${days === 1 ? 'dia' : 'dias'} no setor atual`}</small></div>
                         <div class="prog-feira-days prog-feira-time ${item.tingDays == null ? 'unknown' : ''}" data-prog-duration="ting" data-ting-sector="${escapeHtml(item.ting)}"><span>${filters.imagesOnly ? 'ENTRADA NO SETOR' : 'D43 · ' + escapeHtml(item.ting || 'Sem registro')}</span><strong>${filters.imagesOnly ? escapeHtml(item.tingEntryDate || '—') : item.tingDays == null ? '—' : formatNumber(item.tingDays)}</strong><small>${filters.imagesOnly ? (item.tingEntryDate ? escapeHtml(item.ting || 'Tingimento') : 'Data não informada') : item.tingDays == null ? 'Data não informada' : `${item.tingDays === 1 ? 'dia' : 'dias'} no tingimento`}</small></div>
                     </div>
                     ${item.program ? `<div class="prog-feira-program"><i class="fa-solid fa-layer-group"></i>${escapeHtml(item.program)}</div>` : ''}
@@ -10902,14 +10920,16 @@
                     <dl><div><dt>Movimentação</dt><dd>${escapeHtml(item.movementDate || '—')}</dd></div><div><dt>Estampas</dt><dd>${escapeHtml(item.prints || '—')}</dd></div><div><dt>Observação</dt><dd>${escapeHtml(item.notes || '—')}</dd></div><div><dt>Quantidade pendente</dt><dd>${formatNumber(item.quantity)}</dd></div></dl>
                     ${visibleParallelPending(item).length ? `<div class="prog-feira-parallel-pending" aria-label="Pendências dos fluxos complementares">${visibleParallelPending(item).sort((a,b) => ['CO','D6','TF','AV'].indexOf(a.part) - ['CO','D6','TF','AV'].indexOf(b.part)).map(p => `<div class="prog-feira-parallel-item"><span>Pendente ${escapeHtml(({CO:'COR',D6:'CUSTO',TF:'TINT. CASEIRA',AV:'AVIAMENTO'})[p.part])}:</span><strong>${escapeHtml(p.sector)}</strong></div>`).join('')}</div>` : ''}
                     ${renderTrimPending(item)}
+                    ${costs ? renderCostObservations(item) : ''}
 
                 </div>
-                ${item.isDes || ['M02','M00'].includes(item.ting) ? `<div class="prog-feira-sector-ribbons" aria-label="Destaques de setores pendentes">
+                ${!costs && (item.isDes || ['M02','M00'].includes(item.ting)) ? `<div class="prog-feira-sector-ribbons" aria-label="Destaques de setores pendentes">
                     ${item.isDes ? '<div class="prog-feira-sector-ribbon" data-ribbon-sector="DES">DES • CUSTO PENDENTE</div>' : ''}
                     ${['M02','M00'].includes(item.ting) ? `<div class="prog-feira-sector-ribbon" data-ribbon-sector="${item.ting}">${item.ting} • ${escapeHtml(item.tingInfo.label)}</div>` : ''}
                 </div>` : ''}
             </article>
         `;
+        };
 
         const renderSectorPages = group => {
             const pages = [];
@@ -10967,7 +10987,7 @@
                 <div class="prog-feira-kpis">
                     <article><span>Referências ativas</span><strong data-prog-active-count>${formatNumber(products.length - (costs ? readyCount : cancelledCount))}</strong><small>${formatNumber(products.length)} nos filtros · ${formatNumber(allProducts.length)} no relatório</small></article>
                     <article><span>${costs ? 'Setores com referências' : 'Setores com pendência'}</span><strong>${formatNumber(groups.length)}</strong><small>Fluxo ${flowCode} · nos filtros</small></article>
-                    <article class="des"><span>Pendentes em custo DES</span><strong>${formatNumber(desCount)}</strong><small>Identificados pela tarja azul</small></article>
+                    <article class="des"><span>Pendentes em custo DES</span><strong>${formatNumber(desCount)}</strong><small>${costs ? 'Setor DES' : 'Identificados pela tarja azul'}</small></article>
                     <article class="ready"><span>${costs ? 'Custos finalizados' : 'Peças prontas'}</span><strong>${formatNumber(readyCount)}</strong><small>Setor ${costs ? 'FIM' : '01F'}</small></article>
                 </div>
 
@@ -11021,7 +11041,7 @@
 
                 <div class="prog-feira-legend">
                     <strong>Cor da borda:</strong>${Object.entries(api.TINGIMENTO).map(([code, info]) => `<span><i style="background:${info.color}"></i>${code} — ${escapeHtml(info.label)}</span>`).join('')}
-                    <span class="prog-feira-legend-des"><i></i> Tarja azul — custo pendente em DES</span>
+                    ${costs ? '' : '<span class="prog-feira-legend-des"><i></i> Tarja azul — custo pendente em DES</span>'}
                 </div>
 
                 <div class="prog-feira-gallery-actions">
