@@ -4,6 +4,16 @@ Registro consolidado em 12/10/2026 a partir desta conversa e dos documentos do c
 Não é transcrição integral. O código e a VPS devem ser verificados para confirmar o
 estado presente, especialmente após alterações realizadas por outros agentes.
 
+## Custos (14/12/2026)
+
+A tela Custos fica em Estilo Amostras e reutiliza cards, filtros, sincronização
+e impressão da Prog Feira. Usa a mesma planilha, com a parte D6 no fluxo D35.
+O gráfico e os grupos seguem a ordem DES, PCO, ENG, CTO e FIM. FIM inclui
+registros concluídos com saldo zero. A referência pode aparecer em Custos mesmo
+sem registro FE/D36 ativo. Entrega, programação e etiqueta podem vir da amostra
+da mesma OF e código completo quando faltarem no registro de custos. As seleções
+de filtros específicos das duas telas são independentes.
+
 ## PDF das estilistas (11/12/2026)
 
 Os novos PDFs de Camila, Ketlyn, Joyce e Thamires começam no primeiro tema com

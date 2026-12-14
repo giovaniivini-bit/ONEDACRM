@@ -1,5 +1,15 @@
 # Prog Feira — partes e fluxos
 
+## Custos (14/12/2026)
+
+A tela Custos fica em Estilo Amostras e reutiliza cards, filtros, sincronização
+e impressão da Prog Feira. Usa a mesma planilha, com a parte D6 no fluxo D35.
+O gráfico e os grupos seguem a ordem DES, PCO, ENG, CTO e FIM. FIM inclui
+registros concluídos com saldo zero. A referência pode aparecer em Custos mesmo
+sem registro FE/D36 ativo. Entrega, programação e etiqueta podem vir da amostra
+da mesma OF e código completo quando faltarem no registro de custos. As seleções
+de filtros específicos das duas telas são independentes.
+
 ## Seleção múltipla de setores
 
 As colunas de Produtos por setor funcionam como flags independentes. Cada clique

@@ -15,7 +15,7 @@ test('controle de imagens possui aba total, status e cópia de nomes esperados',
     assert.match(app, /state\.progFeiraExternalData\?\.records/);
     assert.match(app, /window\.CRMImageCoverage\.buildImageCoverageProducts/);
     assert.match(app, /buildProgProducts: window\.CRMProgFeira\?\.buildProducts/);
-    assert.match(app, /'prog-feira', 'imagens-ausentes', 'alertas'/);
+    assert.match(app, /'prog-feira', 'custos', 'imagens-ausentes', 'alertas'/);
     assert.match(app, /product\.hasImage \? 'Disponível' : 'Precisa atualizar'/);
     assert.match(app, /window\.crmCopyAllImageFilenames/);
     assert.doesNotMatch(app, /window\.crmCopyImageFilename/);

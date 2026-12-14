@@ -101,12 +101,16 @@
         return Math.max(0, Math.floor((todayUtc - movementUtc) / 86400000));
     }
 
+    const PARALLEL_COST_STATES = { DES: 'Desenvolvimento', PCO: 'Preço costura', ENG: 'Engenharia', CTO: 'Custo', FIM: 'Finalizado' };
     const PARALLEL_FLOWS = [
         { part: 'D6', flow: 'D35', label: 'Custos', pending: ['DES', 'PCO', 'ENG', 'CTO'] },
         { part: 'TF', flow: 'D43', label: 'Tingimento', pending: ['M00', 'M02'] },
         { part: 'AV', flow: 'D47', label: 'Aviamento', pending: ['X01'] },
         { part: 'CO', flow: 'D41', label: 'Cor', pending: ['D01'] }
     ];
+
+    const COST_FLOW = Object.entries(PARALLEL_COST_STATES).map(([code,label], index) => ({ code, label, order: index + 1 }));
+    const COST_BY_CODE = new Map(COST_FLOW.map(step => [step.code, step]));
 
     function sourceField(record, name) {
         const normalize = value => text(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[ _]/g, '').toUpperCase();
@@ -166,7 +170,7 @@
         return Math.max(0, Number(field(record, 'QTDE_PEND').replace(',', '.')) || 0);
     }
 
-    function buildParallelProducts(records, now) {
+    function buildParallelProducts(records, now, costs = false) {
         const byProduct = new Map();
         for (const record of records) {
             if (!field(record, 'NUMERO') || !field(record, 'CODIGO')) continue;
@@ -177,10 +181,26 @@
         const canonical = [];
         const complements = new Map();
         for (const [key, rows] of byProduct) {
-            const main = rows.filter(row => field(row, 'PARTE') === 'FE' && field(row, 'FLUXO') === 'D36' && quantityOf(row) > 0 && FLOW_BY_CODE.has(normalizeSector(field(row, 'OP'))) && normalizeSector(field(row, 'OP')) !== '01Z')
-                .sort((a, b) => FLOW_BY_CODE.get(normalizeSector(field(a, 'OP'))).order - FLOW_BY_CODE.get(normalizeSector(field(b, 'OP'))).order);
+            const sectorOf = row => normalizeSector(field(row, 'OP'));
+            const bySector = costs ? COST_BY_CODE : FLOW_BY_CODE;
+            const main = rows.filter(row => {
+                const sector = sectorOf(row);
+                if (costs) return field(row, 'PARTE') === 'D6' && field(row, 'FLUXO') === 'D35' &&
+                    field(row, 'TIPO') === '1' && bySector.has(sector) && (sector === 'FIM' || quantityOf(row) > 0);
+                return field(row, 'PARTE') === 'FE' && field(row, 'FLUXO') === 'D36' &&
+                    quantityOf(row) > 0 && bySector.has(sector) && sector !== '01Z';
+            }).sort((a,b) => bySector.get(sectorOf(a)).order - bySector.get(sectorOf(b)).order);
             if (!main.length) continue;
-            const primary = main[0];
+            const primary = { ...main[0] };
+            if (costs) {
+                const sample = rows.find(row => field(row, 'PARTE') === 'FE' && field(row, 'FLUXO') === 'D36' &&
+                    field(row, 'TIPO') === '1' && sectorOf(row) !== '01Z');
+                for (const name of ['FICHA','COD_CLIENTE','ETIQUETA','OBS','ESTAMPAS','IMG_PRODUTO']) {
+                    if (!field(primary,name)) primary[name] = field(sample,name);
+                }
+                primary.SETOR = field(primary,'SETOR') || bySector.get(sectorOf(primary)).label;
+                primary.ORDEM = bySector.get(sectorOf(primary)).order;
+            }
             const dimensions = new Map();
             main.forEach(row => {
                 const dimension = JSON.stringify([field(row, 'COR'), field(row, 'TAMANHO')]);
@@ -194,7 +214,7 @@
             let tingEntryDate = '';
             let costSector = '';
             for (const spec of PARALLEL_FLOWS) {
-                const parallel = rows.filter(row => field(row, 'PARTE') === spec.part && field(row, 'FLUXO') === spec.flow);
+                const parallel = costs && spec.flow === 'D35' ? main : rows.filter(row => field(row, 'PARTE') === spec.part && field(row, 'FLUXO') === spec.flow);
                 if (!parallel.length) missing.push(spec.label);
                 const states = [...new Set(parallel.map(row => normalizeSector(field(row, 'OP'))).filter(Boolean))];
                 parallelSectors[spec.part] = states;
@@ -213,7 +233,7 @@
                 });
             }
             canonical.push({ ...primary, PARTE: '', FLUXO: '', QTDE_PEND: String([...dimensions.values()].reduce((a,b) => a+b, 0)), SETOR_TING: ting, SETOR_FLUXO_EM: costSector });
-            complements.set(key, { pending, missing, ting, tingDays, tingEntryDate, parallelSectors, labels: [...new Set(main.map(row => normalizeLabel(field(row, 'ETIQUETA'))).filter(Boolean))], mainSectors: [...new Set(main.map(row => normalizeSector(field(row, 'OP'))))] });
+            complements.set(key, { pending, missing, ting, tingDays, tingEntryDate, parallelSectors, labels: [...new Set([...main, primary].map(row => normalizeLabel(field(row, 'ETIQUETA'))).filter(Boolean))], mainSectors: [...new Set(main.map(row => normalizeSector(field(row, 'OP'))))] });
         }
         return buildProducts(canonical, now).map(product => {
             const parallel = complements.get(product.key);
@@ -221,6 +241,10 @@
                 tingInfo: TINGIMENTO[parallel.ting] || { label: 'Não informado', color: '#64748b' },
                 isDes: parallel.pending.some(item => item.part === 'D6' && item.sector === 'DES'), sourceFormat: 'parallel' };
         });
+    }
+
+    function buildCostProducts(records, now = new Date()) {
+        return buildParallelProducts(normalizeSourceRecords(records), now, true);
     }
 
     function buildProducts(records, now = new Date()) {
@@ -369,7 +393,7 @@
     const PARALLEL_FILTERS = {
         color: { part: 'CO', label: 'Setores cor', states: { D01: 'Cor pendente', D02: 'Cor desenvolvida' } },
         ting: { part: 'TF', label: 'Setores ting. caseiro', states: Object.fromEntries(Object.entries(TINGIMENTO).map(([code,info]) => [code,info.label])) },
-        cost: { part: 'D6', label: 'Setores custo', states: { DES: 'Desenvolvimento', PCO: 'Preço costura', ENG: 'Engenharia', CTO: 'Custo', FIM: 'Finalizado' } }
+        cost: { part: 'D6', label: 'Setores custo', states: PARALLEL_COST_STATES }
     };
 
     function parallelSectorValues(product, kind) {
@@ -398,10 +422,10 @@
             count: (products || []).filter(product => parallelSectorValues(product,kind).includes(value)).length }));
     }
 
-    function getSectorDistribution(products = []) {
+    function getSectorDistribution(products = [], flow = FLOW) {
         const groups = groupBySector(products);
         const counts = new Map(groups.map(group => [group.sector, group.items.length]));
-        const sectors = [...FLOW, ...groups.filter(group => !FLOW_BY_CODE.has(group.sector)).map(group => ({ code: group.sector, label: group.label }))];
+        const sectors = [...flow, ...groups.filter(group => !flow.some(step => step.code === group.sector)).map(group => ({ code: group.sector, label: group.label }))];
         const total = products.length;
         return sectors.map(sector => ({ ...sector, count: counts.get(sector.code) || 0,
             percent: total ? (counts.get(sector.code) || 0) * 100 / total : 0 }));
@@ -438,5 +462,5 @@
         })).sort((a, b) => a.order - b.order);
     }
 
-    return { filterByTrimForecast,buildTrimPendingIndex,deliveryKey,deliveryLabel,getDeliveryOptions,filterByDeliveries,getLabelGroups, normalizeLabel, labelValues, getLabelOptions, filterByLabels, PARALLEL_FILTERS, filterByParallelSectors, getParallelFilterOptions, normalizeSourceRecords, sourceField, getSectorDistribution, normalizeSectorSelection, toggleSectorSelection, filterBySectors, normalizeProgram, getProgramOptions, filterByPrograms, FLOW, TINGIMENTO, normalizeSector, parseDelivery, parseMovementDate, calculateDaysInSector, buildProducts, groupBySector };
+    return { COST_FLOW, buildCostProducts, filterByTrimForecast,buildTrimPendingIndex,deliveryKey,deliveryLabel,getDeliveryOptions,filterByDeliveries,getLabelGroups, normalizeLabel, labelValues, getLabelOptions, filterByLabels, PARALLEL_FILTERS, filterByParallelSectors, getParallelFilterOptions, normalizeSourceRecords, sourceField, getSectorDistribution, normalizeSectorSelection, toggleSectorSelection, filterBySectors, normalizeProgram, getProgramOptions, filterByPrograms, FLOW, TINGIMENTO, normalizeSector, parseDelivery, parseMovementDate, calculateDaysInSector, buildProducts, groupBySector };
 });

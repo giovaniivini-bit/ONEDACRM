@@ -28,6 +28,40 @@ test('builds one product from TIPO 1, 2 and 3 without tripling totals', () => {
     assert.equal(products[0].history.length, 2);
 });
 
+test('Custos usa D6/D35 na ordem fixa e preserva referências sem atraso de amostra', () => {
+    const api = require('../prog-feira');
+    const now = new Date(2026, 11, 14);
+    const row = (NUMERO, OP, extra = {}) => ({
+        NUMERO, CODIGO: '01.11.00.' + NUMERO, OP, PARTE: 'D6', FLUXO: 'D35',
+        TIPO: '1', QTDE_PEND: '2', DT_SAIDA: '10/12/2026', ...extra
+    });
+    const records = [
+        row('1', 'FIM', { QTDE_PEND: '0' }), row('1', 'DES', { TIPO: '3' }), row('2', 'CTO'), row('3', 'ENG'),
+        row('4', 'PCO'), row('5', 'DES'), row('5', 'DES', { QTDE_PEND: '3' }),
+        row('5', '01B', { PARTE: 'FE', FLUXO: 'D36', FICHA: '15/12', COD_CLIENTE: 'B43', ETIQUETA: 'CGY' }),
+        row('5', 'M02', { PARTE: 'TF', FLUXO: 'D43' }),
+        row('6', 'DES', { PARTE: 'TF', FLUXO: 'D43' }),
+        row('7', 'PCO', { QTDE_PEND: '0' }), row('8', 'DES', { TIPO: '3' }),
+        row('9', 'OUTRO')
+    ];
+    const products = api.buildCostProducts(records, now);
+    const order = ['DES', 'PCO', 'ENG', 'CTO', 'FIM'];
+    assert.deepEqual(products.map(p => p.sector), order);
+    assert.deepEqual(api.getSectorDistribution(products, api.COST_FLOW).map(step => [step.code, step.count]), order.map(code => [code, 1]));
+    assert.equal(products[0].daysInSector, 4);
+    assert.equal(products[0].quantity, 3);
+    assert.equal(products[0].delivery, '15/12');
+    assert.equal(products[0].customerProgram, 'B43');
+    assert.deepEqual(api.labelValues(products[0]), ['CGY']);
+    assert.equal(products[0].ting, 'M02');
+    assert.equal(products[4].quantity, 0);
+    assert.equal(products[4].isDes, false);
+    assert.deepEqual(products[4].parallelSectors.D6, ['FIM']);
+    assert.deepEqual(api.buildProducts(records, now).map(p => p.sector), ['01B']);
+    assert.deepEqual(api.getSectorDistribution([], api.COST_FLOW).map(step => step.code), order);
+    assert.deepEqual(api.filterBySectors(products, ['FIM', 'PCO']).map(p => p.sector), ['PCO', 'FIM']);
+});
+
 test('calculates elapsed calendar days in the current sector safely', () => {
     const now = new Date(2026, 9, 5, 23, 30);
     assert.equal(calculateDaysInSector('02/10/2026', now), 3);
@@ -148,8 +182,8 @@ test('gráfico conecta os flags múltiplos ao estado visual e à limpeza de seto
     assert.match(app, /selectedSectors\.includes\(step\.code\)/);
     assert.match(app, /aria-pressed="\$\{selected\}"/);
     assert.match(app, /prog-feira-sector-flag/);
-    assert.match(app, /toggleSectorSelection\(state\.progFeiraSectors, sector\)/);
-    assert.match(app, /state\.progFeiraSectors = \[\]/);
+    assert.match(app, /toggleSectorSelection\(filters\.sectors, sector\)/);
+    assert.match(app, /Object\.assign\(filters, defaultProgFilters\(\)\)/);
     assert.match(app, /Mostrar todos/);
     assert.match(css, /\.prog-feira-flow-step\.active \.prog-feira-sector-flag/);
 });

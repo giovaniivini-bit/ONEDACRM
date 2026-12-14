@@ -9,6 +9,11 @@
     // =========================================================================
     // ESTADO GLOBAL DA APLICAÇÃO
     // =========================================================================
+    const defaultProgFilters = () => ({
+        trimForecast: 'all', sectors: [], stylist: 'all', deliveries: [],
+        ting: 'all', color: 'all', cost: 'all', programs: [], labels: []
+    });
+
     const state = {
         allData: [],            // Todos os registros carregados da planilha
         filteredData: [],       // Dados após aplicação dos filtros globais
@@ -62,18 +67,10 @@
         corteHistoryLimit: '8',
         corteSelectedWeek: '',
         costuraSelectedWeek: '',
-        progFeiraImagesOnly: false,
+        progFeira: { ...defaultProgFilters(), imagesOnly: false },
+        custos: { ...defaultProgFilters(), imagesOnly: false },
         progCQExternalData: null,
         progCQFilters: { part: 'all', sectors: [], mesh: 'all', trims: 'all', purchaseOrder: 'all', weeks: [] },
-        progFeiraTrimForecast: 'all',
-        progFeiraSectors: [],
-        progFeiraStylist: 'all',
-        progFeiraDeliveries: [],
-        progFeiraTing: 'all',
-        progFeiraColor: 'all',
-        progFeiraCost: 'all',
-        progFeiraPrograms: [],
-        progFeiraLabels: [],
         rotativosActiveTab: 'drive',
         rotativosDriveFilter: null,
         rotativosDriveSearch: '', // 'grid' (4 fotos por linha) ou 'table',
@@ -140,6 +137,7 @@
         'cores-aviamentos',
         'cores-pendentes',
         'prog-feira',
+        'custos',
         'imagens-ausentes'
     ]);
 
@@ -1014,7 +1012,7 @@
             const changed = previousRecords !== JSON.stringify([state.coresExternalData?.records, state.aviamentosExternalData?.records, state.cqExternalData?.records, state.leadtimeExternalData?.records, state.rotativosExternalData?.records, state.aproveitamentoExternalData?.records, state.aproveitamentoFinalizationData, state.calendarExternalData?.records, state.progFeiraExternalData?.records]);
             if (state.activeSubmodule === 'producao-costura') await loadCosturaData(force);
             updateSidebarBadges();
-            if ((changed || force || !sheetsWereLoaded || previousSheetSources !== JSON.stringify([state.coresExternalData?.isLive, state.aviamentosExternalData?.isLive])) && ['follow-produto', 'raio-x', 'cores-pendentes', 'aviamentos-pendentes', 'cores-aviamentos', 'andamento-cq', 'aproveitamento', 'leadtime', 'rotativos', 'prog-feira', 'imagens-ausentes', 'alertas', 'geral'].includes(state.activeSubmodule)) {
+            if ((changed || force || !sheetsWereLoaded || previousSheetSources !== JSON.stringify([state.coresExternalData?.isLive, state.aviamentosExternalData?.isLive])) && ['follow-produto', 'raio-x', 'cores-pendentes', 'aviamentos-pendentes', 'cores-aviamentos', 'andamento-cq', 'aproveitamento', 'leadtime', 'rotativos', 'prog-feira', 'custos', 'imagens-ausentes', 'alertas', 'geral'].includes(state.activeSubmodule)) {
                 renderActiveView();
             }
             if (force && failures.length) throw new Error(`Atualização parcial: ${failures.join('; ')}`);
@@ -1871,6 +1869,7 @@
         else if (state.activeSubmodule === 'malotes') label = 'Malotes (Setores 88 e 83)';
         else if (state.activeSubmodule === 'feira') label = 'Feira & Protótipos';
         else if (state.activeSubmodule === 'prog-feira') label = 'Prog Feira';
+        else if (state.activeSubmodule === 'custos') label = 'Custos';
         else if (state.activeSubmodule === 'prog-cq') label = 'Prog CQ';
         else if (state.activeSubmodule === 'producao-costura') label = 'Produção time de amostras';
         else if (state.activeSubmodule === 'mpo') label = 'MPO';
@@ -1995,6 +1994,7 @@
                 renderFeiraView(container);
                 break;
             case 'prog-feira':
+            case 'custos':
                 renderProgFeiraView(container);
                 break;
             case 'producao-costura': {
@@ -4384,7 +4384,7 @@
     }
 
     function prepareProgGalleryPrint() {
-        if (!['prog-feira', 'prog-cq'].includes(state.activeSubmodule)) return;
+        if (!['prog-feira', 'custos', 'prog-cq'].includes(state.activeSubmodule)) return;
         document.body.classList.add('print-prog-feira','print-gallery-report');
         if (state.activeSubmodule === 'prog-cq') {
             const view = document.querySelector('.prog-cq-view');
@@ -10805,7 +10805,15 @@
     // =========================================================================
     // 7. MÓDULO ESTILO AMOSTRAS - FEIRA & PROTÓTIPOS (FLUXO D36)
     // =========================================================================
+    function activeProgFilters() {
+        return state.activeSubmodule === 'custos' ? state.custos : state.progFeira;
+    }
+
     function renderProgFeiraView(container) {
+        const costs = state.activeSubmodule === 'custos';
+        const filters = activeProgFilters();
+        const title = costs ? 'Custos' : 'Prog Feira';
+        const flowCode = costs ? 'D35' : 'D36';
         const source = state.progFeiraExternalData || { records: [], isLive: false, timestamp: null };
         const api = window.CRMProgFeira;
         if (!api) {
@@ -10820,29 +10828,29 @@
             return rows.length?`<div class="prog-feira-trim-lines" aria-label="Aviamentos pendentes na planilha">${rows.map(row=>`<div class="prog-feira-trim-item" title="Fornecedor / Descrição / Solicitado / Previsão"><strong>AVIAMENTO:</strong> ${[row.supplier,row.description,row.requested,row.forecast].map(value=>escapeHtml(value || '—')).join(' / ')}</div>`).join('')}</div>`:'';
         };
 
-        const allProducts = api.buildProducts(source.records || []);
+        const allProducts = (costs ? api.buildCostProducts : api.buildProducts)(source.records || []);
         const trimForecastAvailable=Array.isArray(state.aviamentosExternalData?.records);
-        const forecastProducts=api.filterByTrimForecast(allProducts,trimForecastAvailable?trimPendingIndex:null,state.progFeiraTrimForecast);
-        const trimForecastSummary=state.progFeiraTrimForecast==='with'?'Aviamentos: com previsão':state.progFeiraTrimForecast==='without'?'Aviamentos: sem previsão':'';
+        const forecastProducts=api.filterByTrimForecast(allProducts,trimForecastAvailable?trimPendingIndex:null,filters.trimForecast);
+        const trimForecastSummary=filters.trimForecast==='with'?'Aviamentos: com previsão':filters.trimForecast==='without'?'Aviamentos: sem previsão':'';
         const search = String(state.filters.search || '').trim().toLowerCase();
         const headerSearchText = document.getElementById('headerSearchInput')?.value;
         const searchText = typeof headerSearchText === 'string' && headerSearchText.toLowerCase().trim() === search ? headerSearchText : (state.filters.search || '');
-        const selectedPrograms = state.progFeiraPrograms;
-        const selectedDeliveries = state.progFeiraDeliveries;
+        const selectedPrograms = filters.programs;
+        const selectedDeliveries = filters.deliveries;
         const deliverySummary = selectedDeliveries.length ? 'Entregas: '+selectedDeliveries.map(api.deliveryLabel).join(' + ') : '';
-        const selectedLabels = state.progFeiraLabels;
+        const selectedLabels = filters.labels;
         const labelUnavailable = source.labelColumnAvailable === false;
         const labelSummary = labelUnavailable ? 'Etiquetas indisponíveis' : selectedLabels.length ? 'Etiquetas: ' + selectedLabels.map(value => value || 'Sem etiqueta').join(' + ') : '';
         const programUnavailable = source.programColumnAvailable === false;
-        const parallelFilters = { color:state.progFeiraColor, ting:state.progFeiraTing, cost:state.progFeiraCost };
+        const parallelFilters = { color:filters.color, ting:filters.ting, cost:filters.cost };
         const parallelSummary = Object.entries(parallelFilters).filter(([,value]) => value !== 'all').map(([kind,value]) => `${api.PARALLEL_FILTERS[kind].label}: ${value === 'unknown' ? 'Sem informação' : value}`).join(' • ');
         const renderParallelFilter = kind => `<label class="prog-feira-parallel-filter"><span>${escapeHtml(api.PARALLEL_FILTERS[kind].label)}</span><select data-prog-parallel-filter="${kind}" aria-label="${escapeHtml(api.PARALLEL_FILTERS[kind].label)}" onchange="window.crmFilterProgFeiraParallel('${kind}',this.value)"><option value="all">Todos</option>${api.getParallelFilterOptions(forecastProducts,kind,parallelFilters[kind]).map(option => `<option value="${escapeHtml(option.value)}" ${parallelFilters[kind] === option.value ? 'selected' : ''}>${escapeHtml(option.value)} — ${escapeHtml(option.label)} (${option.count})</option>`).join('')}<option value="unknown" ${parallelFilters[kind] === 'unknown' ? 'selected' : ''}>Sem informação</option></select></label>`;
-        const labelBaseProducts = window.CRMProductStylist.filter(api.filterByParallelSectors(forecastProducts, parallelFilters), state.progFeiraStylist).filter(item => {
+        const labelBaseProducts = window.CRMProductStylist.filter(api.filterByParallelSectors(forecastProducts, parallelFilters), filters.stylist).filter(item => {
             if (!search) return true;
             return [item.codigo, item.numero, item.sector, item.sectorLabel, item.program, item.customerProgram, item.prints, item.notes, ...api.labelValues(item), ...(item.parallelPending || []).map(p => [p.label,p.sector,p.description].join(' '))]
                 .some(value => String(value || '').toLowerCase().includes(search));
         });
-        const selectedSectors = api.normalizeSectorSelection(state.progFeiraSectors);
+        const selectedSectors = api.normalizeSectorSelection(filters.sectors);
         const labelCandidates = api.filterBySectors(labelBaseProducts, selectedSectors);
         const labelOptions = api.getLabelOptions(labelCandidates, selectedLabels);
         const labelFilteredProducts = api.filterByLabels(labelBaseProducts, selectedLabels, !labelUnavailable);
@@ -10855,11 +10863,11 @@
         const products = api.filterBySectors(distributionProducts, selectedSectors);
         const toolbarCount = document.getElementById('toolbarActiveCount');
         if (toolbarCount) toolbarCount.textContent = products.length;
-        const distribution = api.getSectorDistribution(distributionProducts);
+        const distribution = api.getSectorDistribution(distributionProducts, costs ? api.COST_FLOW : api.FLOW);
         const chartMax = Math.max(5, Math.ceil(Math.max(...distribution.map(step => step.count), 0) / 5) * 5);
         const groups = api.groupBySector(products);
         const desCount = products.filter(item => item.isDes).length;
-        const readyCount = products.filter(item => item.sector === '01F').length;
+        const readyCount = products.filter(item => item.sector === (costs ? 'FIM' : '01F')).length;
         const cancelledCount = products.filter(item => item.sector === '01Z').length;
         const syncText = source.timestamp
             ? new Date(source.timestamp).toLocaleString('pt-BR')
@@ -10882,9 +10890,9 @@
                 <div class="prog-feira-compact-id"><strong>${escapeHtml(item.codigo)}</strong><span>OF ${escapeHtml(item.numero || '—')}</span></div>
                 <div class="prog-feira-card-body">
                     <div class="prog-feira-status-row"><span class="prog-feira-sector-badge">${escapeHtml(item.sector)} • ${escapeHtml(item.sectorLabel)}</span><span class="prog-feira-ting-badge" style="--ting-color:${item.tingInfo.color}">${item.ting ? escapeHtml(item.ting) + ' • ' : ''}${escapeHtml(item.tingInfo.label)}</span></div>
-                    <div class="prog-feira-time-grid" aria-label="Permanência nos fluxos D36 e D43">
-                        <div class="prog-feira-days prog-feira-time ${item.daysInSector == null ? 'unknown' : item.daysInSector > 2 ? 'late' : ''}" data-prog-duration="main"><span>${state.progFeiraImagesOnly ? 'D36' : 'D36 · ' + escapeHtml(item.sector)}</span><strong>${item.daysInSector == null ? '—' : formatNumber(item.daysInSector)}</strong><small>${item.daysInSector == null ? 'Data não informada' : `${item.daysInSector === 1 ? 'dia' : 'dias'} no setor atual`}</small></div>
-                        <div class="prog-feira-days prog-feira-time ${item.tingDays == null ? 'unknown' : ''}" data-prog-duration="ting" data-ting-sector="${escapeHtml(item.ting)}"><span>${state.progFeiraImagesOnly ? 'ENTRADA NO SETOR' : 'D43 · ' + escapeHtml(item.ting || 'Sem registro')}</span><strong>${state.progFeiraImagesOnly ? escapeHtml(item.tingEntryDate || '—') : item.tingDays == null ? '—' : formatNumber(item.tingDays)}</strong><small>${state.progFeiraImagesOnly ? (item.tingEntryDate ? escapeHtml(item.ting || 'Tingimento') : 'Data não informada') : item.tingDays == null ? 'Data não informada' : `${item.tingDays === 1 ? 'dia' : 'dias'} no tingimento`}</small></div>
+                    <div class="prog-feira-time-grid" aria-label="Permanência nos fluxos ${flowCode} e D43">
+                        <div class="prog-feira-days prog-feira-time ${item.daysInSector == null ? 'unknown' : item.daysInSector > 2 ? 'late' : ''}" data-prog-duration="main"><span>${filters.imagesOnly ? flowCode : flowCode + ' · ' + escapeHtml(item.sector)}</span><strong>${item.daysInSector == null ? '—' : formatNumber(item.daysInSector)}</strong><small>${item.daysInSector == null ? 'Data não informada' : `${item.daysInSector === 1 ? 'dia' : 'dias'} no setor atual`}</small></div>
+                        <div class="prog-feira-days prog-feira-time ${item.tingDays == null ? 'unknown' : ''}" data-prog-duration="ting" data-ting-sector="${escapeHtml(item.ting)}"><span>${filters.imagesOnly ? 'ENTRADA NO SETOR' : 'D43 · ' + escapeHtml(item.ting || 'Sem registro')}</span><strong>${filters.imagesOnly ? escapeHtml(item.tingEntryDate || '—') : item.tingDays == null ? '—' : formatNumber(item.tingDays)}</strong><small>${filters.imagesOnly ? (item.tingEntryDate ? escapeHtml(item.ting || 'Tingimento') : 'Data não informada') : item.tingDays == null ? 'Data não informada' : `${item.tingDays === 1 ? 'dia' : 'dias'} no tingimento`}</small></div>
                     </div>
                     ${item.program ? `<div class="prog-feira-program"><i class="fa-solid fa-layer-group"></i>${escapeHtml(item.program)}</div>` : ''}
                     <div class="prog-feira-customer-program"><span>Programação: ${programUnavailable ? 'indisponível' : escapeHtml(item.customerProgram || 'VAZIO / Sem programação')}</span><span>Etiqueta: <strong class="prog-feira-label-value">${labelUnavailable ? 'Indisponível' : escapeHtml(api.labelValues(item).join(' / ') || 'Sem etiqueta')}</strong></span></div>
@@ -10908,18 +10916,18 @@
             }
             return pages.map((items, pageIndex) => `
                 <section class="prog-feira-sector prog-feira-print-page" data-sector="${escapeHtml(group.sector)}">
-                    <header><div><strong>${escapeHtml(group.sector)}</strong><span>${escapeHtml(group.label)}${pageIndex ? ' • continuação' : ''}</span><small class="prog-feira-print-filter-summary">Programação: ${selectedPrograms.length ? selectedPrograms.map(value => escapeHtml(value || 'VAZIO')).join(' + ') : 'Todas'}${state.progFeiraStylist!=='all'?' • Estilista responsável: '+window.CRMProductStylist.label(state.progFeiraStylist):''}${parallelSummary ? ' • ' + escapeHtml(parallelSummary) : ''}${labelSummary ? ' • ' + escapeHtml(labelSummary) : ''}${deliverySummary ? ' • ' + escapeHtml(deliverySummary) : ''}${trimForecastSummary?' • '+escapeHtml(trimForecastSummary):''}${trimForecastSummary&&!trimForecastAvailable?' (filtro suspenso: fonte indisponível)':''}</small></div><em>${group.items.length} ${group.items.length === 1 ? 'referência' : 'referências'} • ${allProducts.length ? ((group.items.length / allProducts.length) * 100).toFixed(1).replace('.', ',') : '0'}%</em></header>
+                    <header><div><strong>${escapeHtml(group.sector)}</strong><span>${escapeHtml(group.label)}${pageIndex ? ' • continuação' : ''}</span><small class="prog-feira-print-filter-summary">Programação: ${selectedPrograms.length ? selectedPrograms.map(value => escapeHtml(value || 'VAZIO')).join(' + ') : 'Todas'}${filters.stylist!=='all'?' • Estilista responsável: '+window.CRMProductStylist.label(filters.stylist):''}${parallelSummary ? ' • ' + escapeHtml(parallelSummary) : ''}${labelSummary ? ' • ' + escapeHtml(labelSummary) : ''}${deliverySummary ? ' • ' + escapeHtml(deliverySummary) : ''}${trimForecastSummary?' • '+escapeHtml(trimForecastSummary):''}${trimForecastSummary&&!trimForecastAvailable?' (filtro suspenso: fonte indisponível)':''}</small></div><em>${group.items.length} ${group.items.length === 1 ? 'referência' : 'referências'} • ${allProducts.length ? ((group.items.length / allProducts.length) * 100).toFixed(1).replace('.', ',') : '0'}%</em></header>
                     <div class="prog-feira-grid">${items.map(renderProductCard).join('')}</div>
                 </section>
             `).join('');
         };
 
         container.innerHTML = `
-            <section class="prog-feira-view ${state.progFeiraImagesOnly ? 'prog-feira-images-only' : ''}">
+            <section class="prog-feira-view ${costs ? 'custos-view' : ''} ${filters.imagesOnly ? 'prog-feira-images-only' : ''}">
                 <div class="module-view-header prog-feira-header">
                     <div class="module-view-title-group">
-                        <h2><i class="fa-solid fa-route"></i> Prog Feira</h2>
-                        <p class="module-view-description">Andamento das amostras com entrega, tingimento e pendência de custo em visão paralela.</p>
+                        <h2><i class="fa-solid fa-route"></i> ${title}</h2>
+                        <p class="module-view-description">${costs ? 'Andamento do fluxo de custos com entrega e tingimento.' : 'Andamento das amostras com entrega, tingimento e pendência de custo em visão paralela.'}</p>
                     </div>
                     <div class="prog-feira-header-actions">
                         <span class="prog-feira-source ${source.isLive === false ? 'cached' : ''}"><i class="fa-solid fa-cloud"></i> ${source.isLive === false ? 'Cache local' : 'Planilha ao vivo'} • ${escapeHtml(syncText)}</span>
@@ -10929,10 +10937,10 @@
                 </div>
 
                 <div class="prog-feira-kpis">
-                    <article><span>Referências ativas</span><strong data-prog-active-count>${formatNumber(products.length - cancelledCount)}</strong><small>${formatNumber(products.length)} nos filtros · ${formatNumber(allProducts.length)} no relatório</small></article>
-                    <article><span>Setores com pendência</span><strong>${formatNumber(groups.length)}</strong><small>Fluxo D36 · nos filtros</small></article>
+                    <article><span>Referências ativas</span><strong data-prog-active-count>${formatNumber(products.length - (costs ? readyCount : cancelledCount))}</strong><small>${formatNumber(products.length)} nos filtros · ${formatNumber(allProducts.length)} no relatório</small></article>
+                    <article><span>${costs ? 'Setores com referências' : 'Setores com pendência'}</span><strong>${formatNumber(groups.length)}</strong><small>Fluxo ${flowCode} · nos filtros</small></article>
                     <article class="des"><span>Pendentes em custo DES</span><strong>${formatNumber(desCount)}</strong><small>Identificados pela tarja azul</small></article>
-                    <article class="ready"><span>Peças prontas</span><strong>${formatNumber(readyCount)}</strong><small>Setor 01F</small></article>
+                    <article class="ready"><span>${costs ? 'Custos finalizados' : 'Peças prontas'}</span><strong>${formatNumber(readyCount)}</strong><small>Setor ${costs ? 'FIM' : '01F'}</small></article>
                 </div>
 
                 <section class="prog-feira-distribution" aria-label="Distribuição dos produtos por setor">
@@ -10940,7 +10948,7 @@
                     <p>Considera programação, busca, cor, ting. caseiro e custo. Clique nos flags para combinar um ou mais setores.</p>
                     <div class="prog-feira-chart-scroll">
                     <div class="prog-feira-chart-axis" aria-hidden="true"><span>${chartMax}</span><span>${chartMax / 2}</span><span>0</span></div>
-                    <div class="prog-feira-flow" style="--sector-columns:${distribution.length}" aria-label="Fluxo de desenvolvimento de amostras">
+                    <div class="prog-feira-flow" style="--sector-columns:${distribution.length}" aria-label="${costs ? 'Fluxo de custos' : 'Fluxo de desenvolvimento de amostras'}">
                         ${distribution.map(step => {
                             const percent = step.percent.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
                             const selected = selectedSectors.includes(step.code);
@@ -10953,9 +10961,9 @@
                 <div class="prog-feira-toolbar">
                     <label class="prog-feira-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" value="${escapeHtml(searchText)}" placeholder="Buscar produto, OP, programação, estampa ou observação..." oninput="window.crmSearchProgFeira(this.value)"></label>
                     <div class="prog-feira-sector-selection" role="status"><strong>Setores:</strong><span>${selectedSectors.length ? selectedSectors.map(escapeHtml).join(', ') : 'Todos'}</span>${selectedSectors.length ? '<button type="button" onclick="window.crmFilterProgFeiraSector(\'all\')">Mostrar todos</button>' : ''}</div>
-                    <label class="prog-feira-parallel-filter"><span>Estilista responsável</span><select data-prog-stylist aria-label="Estilista responsável" onchange="window.crmFilterProgFeiraStylist(this.value)">${[['all','Todos'],...window.CRMProductStylist.OPTIONS].map(([value,label])=>`<option value="${value}" ${state.progFeiraStylist===value?'selected':''}>${label}</option>`).join('')}</select></label>
+                    <label class="prog-feira-parallel-filter"><span>Estilista responsável</span><select data-prog-stylist aria-label="Estilista responsável" onchange="window.crmFilterProgFeiraStylist(this.value)">${[['all','Todos'],...window.CRMProductStylist.OPTIONS].map(([value,label])=>`<option value="${value}" ${filters.stylist===value?'selected':''}>${label}</option>`).join('')}</select></label>
                     ${['color','ting','cost'].map(renderParallelFilter).join('')}
-                    ${(state.progFeiraTrimForecast!=='all' || selectedDeliveries.length || state.progFeiraStylist !== 'all' || selectedSectors.length || Object.values(parallelFilters).some(value => value !== 'all') || selectedPrograms.length || selectedLabels.length || search) ? '<button class="filter-clear-btn" onclick="window.crmClearProgFeiraFilters()"><i class="fa-solid fa-xmark"></i> Limpar</button>' : ''}
+                    ${(filters.trimForecast!=='all' || selectedDeliveries.length || filters.stylist !== 'all' || selectedSectors.length || Object.values(parallelFilters).some(value => value !== 'all') || selectedPrograms.length || selectedLabels.length || search) ? '<button class="filter-clear-btn" onclick="window.crmClearProgFeiraFilters()"><i class="fa-solid fa-xmark"></i> Limpar</button>' : ''}
                 </div>
 
                 <fieldset class="prog-feira-label-filter prog-feira-program-filter">
@@ -10980,7 +10988,7 @@
                     <div class="prog-feira-label-group-grid">${api.getLabelGroups(products).map(group => `<article class="prog-feira-label-group" data-label-group="${escapeHtml(group.prefix)}" title="${escapeHtml(group.labels.join(', ') || 'Produtos sem etiqueta')}"><span>${escapeHtml(group.prefix || 'Sem etiqueta')}</span><strong>${formatNumber(group.count)}</strong><small>${group.count === 1 ? 'produto' : 'produtos'} · <b>${(products.length ? group.count * 100 / products.length : 0).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%</b> do total</small></article>`).join('') || '<p>Nenhum produto nos filtros atuais.</p>'}</div>
                     <small>Contagem por prefixo de duas posições. Percentuais sobre o total filtrado. Cada produto conta uma vez por grupo; grupos podem se sobrepor.</small>
                 </section>`}
-                <p class="prog-feira-program-selection">Programação: ${programUnavailable ? 'indisponível (filtro suspenso)' : selectedPrograms.length ? selectedPrograms.map(value => escapeHtml(value || 'VAZIO / Sem programação')).join(' + ') : 'Todas'} • ${products.length} de ${allProducts.length} referências${state.progFeiraStylist!=='all'?' • Estilista responsável: '+window.CRMProductStylist.label(state.progFeiraStylist):''}${parallelSummary ? ' • ' + escapeHtml(parallelSummary) : ''}${labelSummary ? ' • ' + escapeHtml(labelSummary) : ''}${deliverySummary ? ' • ' + escapeHtml(deliverySummary) : ''}${trimForecastSummary?' • '+escapeHtml(trimForecastSummary):''}${trimForecastSummary&&!trimForecastAvailable?' (filtro suspenso: fonte de aviamentos indisponível)':''}</p>
+                <p class="prog-feira-program-selection">Programação: ${programUnavailable ? 'indisponível (filtro suspenso)' : selectedPrograms.length ? selectedPrograms.map(value => escapeHtml(value || 'VAZIO / Sem programação')).join(' + ') : 'Todas'} • ${products.length} de ${allProducts.length} referências${filters.stylist!=='all'?' • Estilista responsável: '+window.CRMProductStylist.label(filters.stylist):''}${parallelSummary ? ' • ' + escapeHtml(parallelSummary) : ''}${labelSummary ? ' • ' + escapeHtml(labelSummary) : ''}${deliverySummary ? ' • ' + escapeHtml(deliverySummary) : ''}${trimForecastSummary?' • '+escapeHtml(trimForecastSummary):''}${trimForecastSummary&&!trimForecastAvailable?' (filtro suspenso: fonte de aviamentos indisponível)':''}</p>
 
                 <div class="prog-feira-legend">
                     <strong>Cor da borda:</strong>${Object.entries(api.TINGIMENTO).map(([code, info]) => `<span><i style="background:${info.color}"></i>${code} — ${escapeHtml(info.label)}</span>`).join('')}
@@ -10988,13 +10996,13 @@
                 </div>
 
                 <div class="prog-feira-gallery-actions">
-                    <button type="button" class="exec-action-btn" data-prog-trim-forecast="with" aria-pressed="${state.progFeiraTrimForecast==='with'}" ${trimForecastAvailable?'':'disabled'} onclick="window.crmFilterProgFeiraTrimForecast('with')">Ver produtos com previsão de aviamentos</button>
-                    <button type="button" class="exec-action-btn" data-prog-trim-forecast="without" aria-pressed="${state.progFeiraTrimForecast==='without'}" ${trimForecastAvailable?'':'disabled'} onclick="window.crmFilterProgFeiraTrimForecast('without')">Produtos sem previsão de aviamentos</button>
-                    <button type="button" class="exec-action-btn" data-prog-images-only aria-pressed="${state.progFeiraImagesOnly}" onclick="window.crmToggleProgFeiraImagesOnly()"><i class="fa-solid fa-images"></i> Apenas imagens e dias</button>
+                    <button type="button" class="exec-action-btn" data-prog-trim-forecast="with" aria-pressed="${filters.trimForecast==='with'}" ${trimForecastAvailable?'':'disabled'} onclick="window.crmFilterProgFeiraTrimForecast('with')">Ver produtos com previsão de aviamentos</button>
+                    <button type="button" class="exec-action-btn" data-prog-trim-forecast="without" aria-pressed="${filters.trimForecast==='without'}" ${trimForecastAvailable?'':'disabled'} onclick="window.crmFilterProgFeiraTrimForecast('without')">Produtos sem previsão de aviamentos</button>
+                    <button type="button" class="exec-action-btn" data-prog-images-only aria-pressed="${filters.imagesOnly}" onclick="window.crmToggleProgFeiraImagesOnly()"><i class="fa-solid fa-images"></i> Apenas imagens e dias</button>
                 </div>
 
                 ${groups.length ? groups.map(renderSectorPages).join('') : `
-                    <div class="empty-state"><i class="fa-solid fa-filter-circle-xmark"></i><h3>Nenhuma referência encontrada</h3><p>${allProducts.length ? 'Ajuste ou limpe os filtros aplicados.' : 'Não há amostras FE/D36 pendentes disponíveis nesta base. Clique em Atualizar para consultar novamente.'}</p></div>
+                    <div class="empty-state"><i class="fa-solid fa-filter-circle-xmark"></i><h3>Nenhuma referência encontrada</h3><p>${allProducts.length ? 'Ajuste ou limpe os filtros aplicados.' : (costs ? 'Não há referências no fluxo de custos nesta base.' : 'Não há amostras FE/D36 pendentes disponíveis nesta base. Clique em Atualizar para consultar novamente.')}</p></div>
                 `}
             </section>
         `;
@@ -13106,87 +13114,93 @@
     };
 
     window.crmFilterProgFeiraTrimForecast = selection => {
+        const filters = activeProgFilters();
         if(!Array.isArray(state.aviamentosExternalData?.records))return;
-        state.progFeiraTrimForecast=state.progFeiraTrimForecast===selection || !['with','without'].includes(selection)?'all':selection;
+        filters.trimForecast=filters.trimForecast===selection || !['with','without'].includes(selection)?'all':selection;
         renderActiveView();
     };
 
     window.crmToggleProgFeiraImagesOnly = () => {
-        state.progFeiraImagesOnly = !state.progFeiraImagesOnly;
+        const filters = activeProgFilters();
+        filters.imagesOnly = !filters.imagesOnly;
         renderActiveView();
     };
     window.crmFilterProgFeiraSector = sector => {
-        state.progFeiraSectors = window.CRMProgFeira.toggleSectorSelection(state.progFeiraSectors, sector);
+        const filters = activeProgFilters();
+        filters.sectors = window.CRMProgFeira.toggleSectorSelection(filters.sectors, sector);
         renderActiveView();
     };
 
     window.crmFilterProgFeiraParallel = (kind, value) => {
-        const fields = { color:'progFeiraColor', ting:'progFeiraTing', cost:'progFeiraCost' };
+        const filters = activeProgFilters();
+        const fields = { color:'color', ting:'ting', cost:'cost' };
         if (!fields[kind]) return;
-        state[fields[kind]] = value || 'all';
+        filters[fields[kind]] = value || 'all';
         renderActiveView();
     };
 
     window.crmToggleProgFeiraProgram = value => {
+        const filters = activeProgFilters();
         const program = window.CRMProgFeira.normalizeProgram(value);
-        state.progFeiraPrograms = state.progFeiraPrograms.includes(program)
-            ? state.progFeiraPrograms.filter(selected => selected !== program)
-            : [...state.progFeiraPrograms, program];
+        filters.programs = filters.programs.includes(program)
+            ? filters.programs.filter(selected => selected !== program)
+            : [...filters.programs, program];
         renderActiveView();
     };
     window.crmClearProgFeiraPrograms = () => {
-        state.progFeiraPrograms = [];
+        const filters = activeProgFilters();
+        filters.programs = [];
         renderActiveView();
     };
 
     window.crmToggleProgFeiraLabel = value => {
+        const filters = activeProgFilters();
         const label = window.CRMProgFeira.normalizeLabel(value);
-        state.progFeiraLabels = state.progFeiraLabels.includes(label)
-            ? state.progFeiraLabels.filter(selected => selected !== label)
-            : [...state.progFeiraLabels, label];
+        filters.labels = filters.labels.includes(label)
+            ? filters.labels.filter(selected => selected !== label)
+            : [...filters.labels, label];
         renderActiveView();
     };
     window.crmClearProgFeiraLabels = () => {
-        state.progFeiraLabels = [];
+        const filters = activeProgFilters();
+        filters.labels = [];
         renderActiveView();
     };
 
     window.crmFilterProgFeiraStylist = value => {
-        state.progFeiraStylist = ['all',...window.CRMProductStylist.OPTIONS.map(([id])=>id)].includes(value) ? value : 'all';
+        const filters = activeProgFilters();
+        filters.stylist = ['all',...window.CRMProductStylist.OPTIONS.map(([id])=>id)].includes(value) ? value : 'all';
         renderActiveView();
     };
 
     window.crmToggleProgFeiraDelivery = value => {
-        const values = new Set(state.progFeiraDeliveries);
+        const filters = activeProgFilters();
+        const values = new Set(filters.deliveries);
         if(values.has(value)) values.delete(value); else values.add(value);
-        state.progFeiraDeliveries = [...values];
+        filters.deliveries = [...values];
         renderActiveView();
     };
     window.crmClearProgFeiraDeliveries = () => {
-        state.progFeiraDeliveries = [];
+        const filters = activeProgFilters();
+        filters.deliveries = [];
         renderActiveView();
     };
 
     window.crmClearProgFeiraFilters = () => {
+        const filters = activeProgFilters();
         state.filters.search = '';
         const headerSearch = document.getElementById('headerSearchInput');
         if (headerSearch) headerSearch.value = '';
         const clearSearch = document.getElementById('clearSearchBtn');
         if (clearSearch) clearSearch.style.display = 'none';
-        state.progFeiraSectors = [];
-        state.progFeiraStylist = 'all';
-        state.progFeiraDeliveries = [];
-        state.progFeiraTing = 'all';
-        state.progFeiraColor = 'all';
-        state.progFeiraCost = 'all';
-        state.progFeiraPrograms = [];
-        state.progFeiraLabels = [];
-        state.progFeiraTrimForecast = 'all';
+        Object.assign(filters, defaultProgFilters());
         applyFiltersAndRender();
     };
 
     window.crmSyncProgFeira = async () => {
-        showNotification('Atualizando a programação de feira...', 'info', 'Prog Feira');
+        const costs = state.activeSubmodule === 'custos';
+        const title = costs ? 'Custos' : 'Prog Feira';
+        showNotification('Atualizando a planilha...', 'info', title);
         try {
             const response = await adminFetch('/api/external-sheet?type=prog_feira&refresh=1', { method: 'POST' });
             const payload = await response.json().catch(() => ({}));
@@ -13194,9 +13208,12 @@
             applyProgFeiraSource(payload);
             updateSidebarBadges();
             renderActiveView();
-            showNotification(`${window.CRMProgFeira.buildProducts(payload.records || []).length} referências atualizadas.`, 'success', 'Prog Feira');
+            const api = window.CRMProgFeira;
+            const products = (costs ? api.buildCostProducts : api.buildProducts)(state.progFeiraExternalData?.records || []);
+            showNotification(payload.isLive === false ? `${products.length} referências no cache da planilha.` : `${products.length} referências atualizadas.`,
+                payload.isLive === false ? 'warning' : 'success', title);
         } catch (error) {
-            showNotification(`Não foi possível atualizar: ${error.message}`, 'warning', 'Prog Feira');
+            showNotification(`Não foi possível atualizar: ${error.message}`, 'warning', title);
         }
     };
 
@@ -13784,6 +13801,7 @@
             malotes: 'print-malotes'
             ,alertas: 'print-alertas'
             ,'prog-feira': 'print-prog-feira'
+            ,custos: 'print-prog-feira'
             ,'prog-cq': 'print-prog-feira'
             ,'andamento-cq': 'print-cq'
             ,'raio-x': 'print-raio-x'
@@ -13812,7 +13830,7 @@
 
         showNotification('Formatando relatório executivo para salvar em PDF ou imprimir...', 'info', 'Gerando Relatório');
         const printSubmodule = state.activeSubmodule;
-        const printGallery = ['prog-feira', 'prog-cq'].includes(printSubmodule);
+        const printGallery = ['prog-feira', 'custos', 'prog-cq'].includes(printSubmodule);
         const printRequest = {};
         window.crmGeneratePDFReport.pending = printGallery ? printRequest : false;
         const printViewSelector = printSubmodule === 'prog-cq' ? '.prog-cq-view' : '.prog-feira-view';
