@@ -60,10 +60,10 @@
         view.appendChild(report);
     }
 
-    function fitPrint(view) {
-        const details = [...view.querySelectorAll('.prog-cq-print-details')];
+    function fitPrint(view, selector = '.prog-cq-print-details') {
+        const details = [...view.querySelectorAll(selector)];
         for (const frame of details) {
-            frame.style.removeProperty('--prog-cq-detail-scale');
+            frame.style.removeProperty('--prog-card-detail-scale');
         }
         for (const frame of details) {
             const body = frame.firstElementChild;
@@ -73,10 +73,10 @@
             const availableHeight = Math.max(1, frame.clientHeight - 5);
             const scale = Math.min(1, availableHeight / height);
             if (scale < 1) {
-                frame.style.setProperty('--prog-cq-detail-scale', String(scale));
+                frame.style.setProperty('--prog-card-detail-scale', String(scale));
                 const scaledHeight = body.getBoundingClientRect().height;
                 if (scaledHeight > availableHeight) {
-                    frame.style.setProperty('--prog-cq-detail-scale', String(scale * availableHeight / scaledHeight));
+                    frame.style.setProperty('--prog-card-detail-scale', String(scale * availableHeight / scaledHeight));
                 }
             }
         }

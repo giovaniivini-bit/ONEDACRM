@@ -99,7 +99,7 @@ body.light-mode .prog-cq-card-of { color:#000; }
         grid-template-columns:minmax(0,1fr);
         width:100%;
         box-sizing:border-box;
-        zoom:var(--prog-cq-detail-scale,1);
+        zoom:var(--prog-card-detail-scale,1);
         gap:.6mm;
         font-size:10px;
         line-height:1.15;

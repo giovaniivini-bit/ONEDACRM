@@ -1,5 +1,12 @@
 # Estado atual — Oneda CRM
 
+## Prog Feira — margens seguras na impressão (15/12/2026)
+
+Prog Feira e Custos compartilham a área de impressão A4 paisagem de 269 mm,
+com margens de 10 mm verticais e 12 mm laterais, conforme a Prog CQ. Os detalhes
+longos se ajustam à altura do card. Ambos os modos da Prog
+Feira preservam fotos proporcionais e até oito cards por folha do mesmo setor.
+
 ## Backups operacionais (14/12/2026)
 
 Removidos 103 pacotes de código e filtrados 61 arquivos de dados, com conferência

@@ -1,5 +1,11 @@
 # Memória do projeto Oneda CRM
 
+## Prog Feira e Custos — largura no PDF (15/12/2026)
+
+A largura da grade de impressão segue a área segura de papel da Prog CQ e é
+limitada à área disponível. O ajuste de altura é restrito aos detalhes de cada
+card. A grade fixa mantém o tamanho das imagens entre páginas do mesmo relatório.
+
 ## Política de armazenamento do CRM (14/12/2026)
 
 O usuário envia fotos diariamente e precisa do cache para desempenho. Preserve

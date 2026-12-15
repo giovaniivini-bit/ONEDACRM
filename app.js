@@ -4395,20 +4395,8 @@
             }
             return;
         }
-        const pages = [...document.querySelectorAll('.prog-feira-print-page')];
-        pages.forEach(page=>{
-            page.style.removeProperty('--prog-print-scale');
-            page.style.removeProperty('--prog-print-width');
-        });
-        // Measure the actual print layout, including all trim rows, before fitting the sheet.
-        const feiraHeight = 194 * 96 / 25.4;
-        pages.forEach(page => {
-            const bounds = page.getBoundingClientRect();
-            if (!bounds.width || !bounds.height) return;
-            const height = Math.max(bounds.height, page.scrollHeight);
-            page.style.setProperty('--prog-print-width', `${bounds.width}px`);
-            page.style.setProperty('--prog-print-scale', String(Math.min(1, feiraHeight / height)));
-        });
+        const view = document.querySelector('.prog-feira-view');
+        if (view) window.CRMProgCQView.fitPrint(view, '.prog-feira-print-details');
     }
     window.addEventListener('keydown', event => {
         if (state.activeSubmodule === 'prog-cq' && (event.ctrlKey || event.metaKey) &&
@@ -4420,8 +4408,8 @@
     window.addEventListener('beforeprint',prepareProgGalleryPrint);
     window.matchMedia('print').addEventListener('change',event=>{if(event.matches)prepareProgGalleryPrint();});
     window.addEventListener('afterprint',()=>{
-        document.querySelectorAll('.prog-feira-print-page').forEach(page=>{
-            page.style.removeProperty('--prog-print-scale');page.style.removeProperty('--prog-print-width');
+        document.querySelectorAll('.prog-feira-print-details').forEach(details => {
+            details.style.removeProperty('--prog-card-detail-scale');
         });
         document.querySelector('.prog-cq-print-report')?.remove();
         document.body.classList.remove('print-prog-feira','print-gallery-report');
@@ -10909,7 +10897,7 @@
                 <div class="prog-feira-card-top"><span>${escapeHtml(item.codigo)}</span><span>OP ${escapeHtml(item.numero || '—')}</span></div>
                 <div class="prog-feira-media">${renderImage(item)}<div class="prog-feira-delivery"><small>ENTREGA</small><strong>${escapeHtml(item.delivery || '—')}</strong></div></div>
                 <div class="prog-feira-compact-id"><strong>${escapeHtml(item.codigo)}</strong><span>OF ${escapeHtml(item.numero || '—')}</span></div>
-                <div class="prog-feira-card-body">
+                <div class="prog-feira-print-details"><div class="prog-feira-card-body">
                     <div class="prog-feira-status-row"><span class="prog-feira-sector-badge">${escapeHtml(item.sector)} • ${escapeHtml(item.sectorLabel)}</span><span class="prog-feira-ting-badge" style="--ting-color:${item.tingInfo.color}">${item.ting ? escapeHtml(item.ting) + ' • ' : ''}${escapeHtml(item.tingInfo.label)}</span></div>
                     <div class="prog-feira-time-grid" aria-label="Permanência nos fluxos D36 e D43">
                         <div class="prog-feira-days prog-feira-time ${tone}" data-prog-duration="main"><span>${!costs && filters.imagesOnly ? 'D36' : 'D36 · ' + escapeHtml(sector || 'Sem registro')}</span><strong>${days == null ? '—' : formatNumber(days)}</strong><small>${!sector ? 'Setor não informado' : days == null ? 'Data não informada' : `${days === 1 ? 'dia' : 'dias'} no setor atual`}</small></div>
@@ -10921,8 +10909,7 @@
                     ${visibleParallelPending(item).length ? `<div class="prog-feira-parallel-pending" aria-label="Pendências dos fluxos complementares">${visibleParallelPending(item).sort((a,b) => ['CO','D6','TF','AV'].indexOf(a.part) - ['CO','D6','TF','AV'].indexOf(b.part)).map(p => `<div class="prog-feira-parallel-item"><span>Pendente ${escapeHtml(({CO:'COR',D6:'CUSTO',TF:'TINT. CASEIRA',AV:'AVIAMENTO'})[p.part])}:</span><strong>${escapeHtml(p.sector)}</strong></div>`).join('')}</div>` : ''}
                     ${renderTrimPending(item)}
                     ${costs ? renderCostObservations(item) : ''}
-
-                </div>
+                </div></div>
                 ${!costs && (item.isDes || ['M02','M00'].includes(item.ting)) ? `<div class="prog-feira-sector-ribbons" aria-label="Destaques de setores pendentes">
                     ${item.isDes ? '<div class="prog-feira-sector-ribbon" data-ribbon-sector="DES">DES • CUSTO PENDENTE</div>' : ''}
                     ${['M02','M00'].includes(item.ting) ? `<div class="prog-feira-sector-ribbon" data-ribbon-sector="${item.ting}">${item.ting} • ${escapeHtml(item.tingInfo.label)}</div>` : ''}

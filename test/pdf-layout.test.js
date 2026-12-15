@@ -199,7 +199,7 @@ test('Prog CQ fits only the details of cards whose content exceeds its slot', ()
             style:{setProperty:(name, value) => properties.set(name, value), removeProperty:name => properties.delete(name)},
             firstElementChild:{
                 scrollHeight:height,
-                getBoundingClientRect:()=>({width:200, height:properties.has('--prog-cq-detail-scale') ? scaledHeight : height})
+                getBoundingClientRect:()=>({width:200, height:properties.has('--prog-card-detail-scale') ? scaledHeight : height})
             }
         };
     };
@@ -210,6 +210,6 @@ test('Prog CQ fits only the details of cards whose content exceeds its slot', ()
         return [compact,long];
     } });
     assert.equal(compact.properties.size,0);
-    assert.deepEqual([...long.properties.keys()], ['--prog-cq-detail-scale']);
-    assert.equal(Number(long.properties.get('--prog-cq-detail-scale')), 0.5 * 95 / 99);
+    assert.deepEqual([...long.properties.keys()], ['--prog-card-detail-scale']);
+    assert.equal(Number(long.properties.get('--prog-card-detail-scale')), 0.5 * 95 / 99);
 });
