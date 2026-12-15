@@ -1,5 +1,14 @@
 # Estado atual — Oneda CRM
 
+## Backups operacionais (14/12/2026)
+
+Removidos 103 pacotes de código e filtrados 61 arquivos de dados, com conferência
+SHA-256 de 3.071 entradas preservadas. O cache ativo manteve 1.124 arquivos.
+Health e imagem responderam HTTP 200. O script seletivo passou em teste isolado
+e gerou um pacote real de 38 arquivos, incluindo 9 PDFs. Para restaurar dados,
+consulte os pacotes operacionais. As referências antigas a cópias de código e
+fotos nos backups são históricas.
+
 ## Cards de Custos — FE/D36 e complementos (14/12/2026)
 
 Os cards mostram setor e dias da amostra em FE/D36, mantendo D43. O quadro D36

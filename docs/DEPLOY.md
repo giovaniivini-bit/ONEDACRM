@@ -17,10 +17,19 @@ As regras do módulo Alertas são versionadas em `alerts-engine.js`; o arquivo l
 
 ## Atualização segura
 
+Use o histórico do GitHub para o código. Não arquive o checkout, fotos ou caches
+na VPS. Preserve as imagens diárias, o índice e os caches ativos em disco e RAM.
+Confirme a pasta de relatórios usada pelo PM2 antes do backup. O script espera
+a pasta padrão e grava dados, PDFs, registros e SHA anterior em uma pasta privada
+em `~/backups`. Interrompa o deploy se o backup falhar ou se os dados mudarem
+durante a verificação. Só o arquivo `operational-before.tar.gz` indica conclusão.
+
 ```bash
 cd /home/ubuntu/apps/ONEDACRM
+set -e
 git fetch origin main
 git diff --name-only HEAD..origin/main
+bash deploy/backup-operacional.sh
 git pull --ff-only origin main
 npm test
 pm2 restart oneda-crm-app --update-env
@@ -62,11 +71,9 @@ chave para documentação, commit, log ou canal público.
 
 ## Rollback
 
-O commit anterior ao último deploy fica registrado em:
-
-```text
-/home/ubuntu/.config/oneda-crm/previous-commit
-```
+Consulte `previous-commit` na pasta do backup operacional do deploy. Em publicações
+antigas, confira também `/home/ubuntu/.config/oneda-crm/previous-commit`.
+Recupere apenas os arquivos de código afetados pelo deploy a partir do GitHub.
 
 Antes de qualquer rollback, faça backup dos dados operacionais e confirme o commit alvo.
 Depois do rollback, rode os testes, reinicie somente `oneda-crm-app` e valide o health

@@ -1,5 +1,12 @@
 # Memória do projeto Oneda CRM
 
+## Política de armazenamento do CRM (14/12/2026)
+
+O usuário envia fotos diariamente e precisa do cache para desempenho. Preserve
+originais, imagens do aplicativo, índice, miniaturas e cache ativo. Exclua fotos,
+caches e código dos backups na VPS. Use o histórico do GitHub para o código e
+`bash deploy/backup-operacional.sh` para dados e relatórios. Ver docs/DEPLOY.md.
+
 Registro consolidado em 12/10/2026 a partir desta conversa e dos documentos do checkout.
 Não é transcrição integral. O código e a VPS devem ser verificados para confirmar o
 estado presente, especialmente após alterações realizadas por outros agentes.
