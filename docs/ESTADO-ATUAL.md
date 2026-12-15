@@ -1,5 +1,10 @@
 # Estado atual — Oneda CRM
 
+## Custos — impressão (15/12/2026)
+
+Custos usa a margem interna de 10 mm da Prog CQ nas duas linhas de cards.
+Os filtros e controles ficam fora da folha e os quadros de tempo ocupam menos espaço.
+
 ## Prog Feira — margens seguras na impressão (15/12/2026)
 
 Prog Feira e Custos compartilham a área de impressão A4 paisagem de 269 mm,

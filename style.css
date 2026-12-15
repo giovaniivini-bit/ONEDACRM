@@ -6625,6 +6625,19 @@ body.light-mode #print-area-aproveitamento input { color:var(--text-primary) !im
   width:269mm !important; max-width:100% !important;
   height:188mm;
  }
+ /* Custos reserva a mesma margem interna da ficha de Prog CQ. */
+ body.print-prog-feira .custos-view:has(.prog-feira-print-page) > :not(.prog-feira-print-page) { display:none !important; }
+ body.print-prog-feira .custos-view .prog-feira-sector.prog-feira-print-page {
+  padding-block:10mm;
+  border:0;
+  background:transparent;
+ }
+ html:has(body.light-mode.print-prog-feira .custos-view) { background:#fff !important; }
+ body.print-prog-feira .custos-view .prog-feira-print-page .prog-feira-time-grid .prog-feira-time {
+  grid-template-rows:2mm 4mm 2mm !important;
+  padding:.5mm !important;
+ }
+ body.print-prog-feira .custos-view .prog-feira-print-page .prog-feira-time-grid { margin:.5mm 0 !important; }
  body.print-prog-feira .prog-feira-sector.prog-feira-print-page > header { flex:none; }
  body.print-prog-feira .prog-feira-sector.prog-feira-print-page > header > div { min-width:0; flex-wrap:wrap; gap:1mm 2mm; }
  body.print-prog-feira .prog-feira-sector.prog-feira-print-page .prog-feira-print-filter-summary { overflow-wrap:anywhere; }

@@ -1,5 +1,10 @@
 # Memória do projeto Oneda CRM
 
+## Custos — impressão (15/12/2026)
+
+A impressão de Custos usa a grade de quatro colunas da Prog Feira com a margem
+interna da Prog CQ. O tamanho das fotos independe da quantidade de cards do setor.
+
 ## Prog Feira e Custos — largura no PDF (15/12/2026)
 
 A largura da grade de impressão segue a área segura de papel da Prog CQ e é
